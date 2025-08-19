@@ -57,11 +57,10 @@ export interface VividObject {
 
 export interface Animation {
   id: string
-  target: VividObject
   duration: number
-  easing: EasingFunction
-  progress: number
   completed: boolean
+  start?(): void
   update(deltaTime: number): void
-  apply(): void
+  render?(ctx: CanvasRenderingContext2D): void
+  reset?(): void
 }

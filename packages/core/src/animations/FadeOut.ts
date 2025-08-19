@@ -47,6 +47,8 @@ export class FadeOut implements Animation {
       this.progress = 1
       this.completed = true
     }
+    
+    this.apply()
   }
 
   apply(): void {

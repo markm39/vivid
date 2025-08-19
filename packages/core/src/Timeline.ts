@@ -26,7 +26,6 @@ export class Timeline {
     this.animations.forEach(animation => {
       if (!animation.completed) {
         animation.update(deltaTime)
-        animation.apply()
         
         if (animation.completed) {
           completed.push(animation)

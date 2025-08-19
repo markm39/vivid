@@ -1,12 +1,15 @@
 import EventEmitter from 'eventemitter3'
 import type { VividObject, Animation, AnimationOptions, Point3D } from './types.js'
 import { Timeline } from './Timeline.js'
+import { UpdaterManager } from './Updater.js'
+import type { UpdaterFunction, UpdaterOptions } from './Updater.js'
 
 export class Scene extends EventEmitter {
   private canvas: HTMLCanvasElement
   private ctx: CanvasRenderingContext2D
   private objects: Set<VividObject> = new Set()
   private timeline: Timeline = new Timeline()
+  private updaterManager: UpdaterManager = new UpdaterManager()
   private animationId: number | null = null
   private lastTime: number = 0
   private isPlaying: boolean = false
@@ -229,13 +232,16 @@ export class Scene extends EventEmitter {
 
       // Update all objects
       this.objects.forEach(obj => obj.update(deltaTime / 1000))
+      
+      // Update all updaters
+      this.updaterManager.update(deltaTime / 1000)
 
       // Clear and render
       this.clear()
       this.render()
 
-      // Continue only if there are active animations
-      if (this.timeline.hasActiveAnimations()) {
+      // Continue only if there are active animations or updaters
+      if (this.timeline.hasActiveAnimations() || this.updaterManager.getActiveCount() > 0) {
         this.animationId = requestAnimationFrame(render)
       } else {
         this.isPlaying = false
@@ -348,5 +354,33 @@ export class Scene extends EventEmitter {
   toggleVerticalLock() {
     this.camera3D.lockVertical = !this.camera3D.lockVertical
     return this
+  }
+
+  // Updater management methods
+  addUpdater(updateFn: UpdaterFunction, options: UpdaterOptions = {}) {
+    const updater = this.updaterManager.add(updateFn, options)
+    
+    // Start render loop if not already running
+    if (!this.isPlaying && this.updaterManager.getActiveCount() > 0) {
+      this.isPlaying = true
+      this.startRenderLoop()
+    }
+    
+    return updater
+  }
+
+  removeUpdater(updater: any) {
+    this.updaterManager.remove(updater)
+    return this
+  }
+
+  clearUpdaters() {
+    this.updaterManager.clear()
+    return this
+  }
+
+  // Always redraw functionality
+  alwaysRedraw(updateFn: UpdaterFunction) {
+    return this.addUpdater(updateFn, { priority: 1000 })
   }
 }

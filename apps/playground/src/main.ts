@@ -1,10 +1,15 @@
 import { 
   Scene, Circle, Text, Rectangle, Line, 
   Axes, Axes3D, FunctionPlot, MathFunctions, Vector3D, PolygonFromPoints, Surface3D,
-  Create, FadeIn, FadeOut, Transform, Transforms, EasingFunctions, MathSymbols, 
+  Create, FadeIn, FadeOut, Transform, Transforms, EasingFunctions, MathSymbols,
+  NumericValue, Morph, DrawText, EraseText, Appear, Disappear, 
+  ExpandFromCenter, ShrinkToCenter, Spin, Orbit, FollowPath, Wave,
+  Flash, Emphasize, Circumscribe, AnimationGroup, Sequence, Parallel,
+  HighlightBox, UnderlineBox, MathText, Matrix, Table, NumberLine, NumberLineMarker,
+  Graph, Tree,
   ORIGIN, UP, DOWN, LEFT, RIGHT, PI 
 } from '@vivid/core'
-import type { Point2D } from '@vivid/core'
+import type { Point2D, GraphNode, GraphEdge } from '@vivid/core'
 
 // Get canvas elements
 const canvas1 = document.getElementById('canvas1') as HTMLCanvasElement
@@ -1065,13 +1070,404 @@ async function testSimpleCollatz() {
   addLog('Simple Collatz visualization completed!')
 }
 
+// New comprehensive tests
+async function testNewAnimations() {
+  addLog('Testing new animation features...')
+  
+  scene1.stop()
+  
+  // Test NumericValue
+  const counter = new NumericValue(0)
+  const counterText = new Text('Count: 0', { fontSize: 24, color: '#00ff00' }).move_to({ x: -2, y: 2 })
+  
+  scene1.add(counter, counterText)
+  
+  // Update text based on counter value
+  scene1.addUpdater(() => {
+    counterText.setText(`Count: ${Math.round(counter.get())}`)
+  })
+  
+  await scene1.play(new Appear(counterText))
+  
+  // Animate counter from 0 to 10
+  await counter.transitionTo(10, 2)
+  
+  // Test Morph animation
+  const circle = new Circle({ radius: 1, color: '#ff6b6b' }).move_to({ x: 0, y: 0 })
+  const square = new Rectangle({ width: 2, height: 2, color: '#51cf66' }).move_to({ x: 2, y: 0 })
+  
+  scene1.add(circle, square)
+  await scene1.play(new Appear(circle))
+  await scene1.wait(0.5)
+  await scene1.play(new Morph(circle, square))
+  
+  // Test DrawText animation
+  const poem = new Text('Hello Vivid!', { fontSize: 20, color: '#3b82f6' }).move_to({ x: 0, y: -1 })
+  scene1.add(poem)
+  await scene1.play(new DrawText(poem, { direction: 'forward', duration: 2 }))
+  
+  await scene1.wait(1)
+  await scene1.play(new EraseText(poem))
+  
+  addLog('New animations test completed!')
+}
+
+async function testScaleAnimations() {
+  addLog('Testing scale animations...')
+  
+  scene1.stop()
+  
+  const shapes = [
+    new Circle({ radius: 0.5, color: '#ff6b6b' }).move_to({ x: -2, y: 1 }),
+    new Rectangle({ width: 1, height: 1, color: '#51cf66' }).move_to({ x: 0, y: 1 }),
+    new Text('Scale!', { fontSize: 16, color: '#3b82f6' }).move_to({ x: 2, y: 1 })
+  ]
+  
+  scene1.add(...shapes)
+  
+  // Test ExpandFromCenter with different effects
+  await scene1.play(new Parallel([
+    new ExpandFromCenter(shapes[0], { scaleType: 'elastic', duration: 1.5 }),
+    new ExpandFromCenter(shapes[1], { scaleType: 'bounce', duration: 1.5 }),
+    new ExpandFromCenter(shapes[2], { scaleType: 'uniform', duration: 1.5 })
+  ]))
+  
+  await scene1.wait(1)
+  
+  // Test ShrinkToCenter
+  await scene1.play(new Parallel(shapes.map(shape => new ShrinkToCenter(shape))))
+  
+  addLog('Scale animations test completed!')
+}
+
+async function testMotionAnimations() {
+  addLog('Testing motion animations...')
+  
+  scene2.stop()
+  
+  const ball = new Circle({ radius: 0.3, color: '#f59e0b' }).move_to({ x: -3, y: 2 })
+  const spinner = new Rectangle({ width: 1, height: 0.2, color: '#8b5cf6' }).move_to({ x: 0, y: 2 })
+  const orbiter = new Circle({ radius: 0.2, color: '#06b6d4' }).move_to({ x: 3, y: 2 })
+  
+  scene2.add(ball, spinner, orbiter)
+  
+  // Animate all motion types in parallel
+  await scene2.play(new Parallel([
+    new Appear(ball),
+    new Appear(spinner), 
+    new Appear(orbiter)
+  ]))
+  
+  await scene2.play(new Parallel([
+    // Path following
+    new FollowPath(ball, [
+      { x: -3, y: 2 }, { x: -2, y: 1 }, { x: -1, y: 2 }, { x: 0, y: 1 }, { x: 1, y: 2 }
+    ], { duration: 3 }),
+    
+    // Spinning
+    new Spin(spinner, 3, { duration: 3 }),
+    
+    // Orbiting
+    new Orbit(orbiter, { x: 3, y: 0 }, 2, 2, { duration: 3 })
+  ]))
+  
+  // Test Wave animation
+  const waver = new Text('~Wave~', { fontSize: 20, color: '#ec4899' }).move_to({ x: 0, y: -1 })
+  scene2.add(waver)
+  await scene2.play(new Appear(waver))
+  await scene2.play(new Wave(waver, 0.5, 4, 'vertical', { duration: 2 }))
+  
+  addLog('Motion animations test completed!')
+}
+
+async function testHighlightAnimations() {
+  addLog('Testing highlight animations...')
+  
+  scene1.stop()
+  
+  const target = new Text('HIGHLIGHT ME!', { fontSize: 24, color: '#ffffff' }).move_to({ x: 0, y: 0 })
+  scene1.add(target)
+  await scene1.play(new Appear(target))
+  
+  // Test Flash
+  await scene1.play(new Flash(target, { highlightColor: '#ffff00', flashCount: 5, duration: 2 }))
+  
+  await scene1.wait(0.5)
+  
+  // Test Emphasize
+  await scene1.play(new Emphasize(target, { duration: 1.5 }))
+  
+  await scene1.wait(0.5)
+  
+  // Test Circumscribe
+  const circumscribe = new Circumscribe(target, { highlightColor: '#ff6b6b', duration: 2 })
+  await scene1.play(circumscribe)
+  
+  addLog('Highlight animations test completed!')
+}
+
+async function testMathText() {
+  addLog('Testing MathText rendering...')
+  
+  scene2.stop()
+  
+  const equations = [
+    new MathText('E = mc²', { fontSize: 24, color: '#3b82f6' }).moveTo({ x: 0, y: 2 }),
+    new MathText('∫₀^∞ e^(-x²) dx = √π/2', { fontSize: 18, color: '#10b981' }).moveTo({ x: 0, y: 1 }),
+    new MathText('∇ × F = (∂R/∂y - ∂Q/∂z, ∂P/∂z - ∂R/∂x, ∂Q/∂x - ∂P/∂y)', { fontSize: 14, color: '#f59e0b' }).moveTo({ x: 0, y: 0 }),
+    new MathText('α + β = γ → θ ≈ π/4', { fontSize: 16, color: '#ec4899' }).moveTo({ x: 0, y: -1 })
+  ]
+  
+  scene2.add(...equations)
+  
+  for (const eq of equations) {
+    await scene2.play(new DrawText(eq, { direction: 'forward', duration: 1 }))
+    await scene2.wait(0.5)
+  }
+  
+  addLog('MathText test completed!')
+}
+
+async function testMatrixAndTable() {
+  addLog('Testing Matrix and Table objects...')
+  
+  scene1.stop()
+  
+  // Test Matrix
+  const matrix = new Matrix([
+    [1, 2, 3],
+    [4, 5, 6], 
+    [7, 8, 9]
+  ], { 
+    fontSize: 16, 
+    color: '#3b82f6',
+    bracketStyle: 'square'
+  }).moveTo({ x: -2, y: 1 })
+  
+  // Test Table
+  const table = new Table([
+    ['Name', 'Age', 'Score'],
+    ['Alice', '25', '95'],
+    ['Bob', '30', '87'],
+    ['Carol', '22', '92']
+  ], {
+    fontSize: 12,
+    color: '#10b981',
+    cellPadding: 0.2
+  }).moveTo({ x: 2, y: 0 })
+  
+  scene1.add(matrix, table)
+  
+  await scene1.play(new Parallel([
+    new ExpandFromCenter(matrix, { scaleType: 'elastic' }),
+    new ExpandFromCenter(table, { scaleType: 'bounce' })
+  ]))
+  
+  // Highlight specific elements
+  const highlight = new HighlightBox(matrix, { color: '#ff6b6b', padding: 0.3 })
+  scene1.add(highlight)
+  await scene1.play(new Appear(highlight))
+  
+  addLog('Matrix and Table test completed!')
+}
+
+async function testNumberLine() {
+  addLog('Testing NumberLine...')
+  
+  scene2.stop()
+  
+  const numberLine = new NumberLine({
+    xMin: -5,
+    xMax: 5,
+    step: 1,
+    length: 8,
+    showLabels: true,
+    includeArrow: true
+  }).moveTo({ x: 0, y: 0 })
+  
+  scene2.add(numberLine)
+  await scene2.play(new Appear(numberLine))
+  
+  // Add moving marker
+  const marker = numberLine.addNumber(0, '#ff6b6b')
+  scene2.add(marker)
+  await scene2.play(new Appear(marker))
+  
+  // Animate marker along number line
+  for (let i = -4; i <= 4; i++) {
+    marker.setValue(i)
+    await scene2.wait(0.3)
+  }
+  
+  addLog('NumberLine test completed!')
+}
+
+async function testGraphAndTree() {
+  addLog('Testing Graph and Tree visualization...')
+  
+  scene1.stop()
+  
+  // Create a simple graph
+  const graph = new Graph({
+    nodeRadius: 0.3,
+    nodeColor: '#3b82f6',
+    edgeColor: '#ffffff',
+    layout: 'circle',
+    spacing: 2
+  }).moveTo({ x: -2, y: 0 })
+  
+  // Add nodes
+  const nodes: GraphNode[] = [
+    { id: 'A', label: 'A', color: '#ff6b6b' },
+    { id: 'B', label: 'B', color: '#10b981' },
+    { id: 'C', label: 'C', color: '#f59e0b' },
+    { id: 'D', label: 'D', color: '#8b5cf6' }
+  ]
+  
+  nodes.forEach(node => graph.addNode(node))
+  
+  // Add edges
+  const edges: GraphEdge[] = [
+    { from: 'A', to: 'B', directed: true },
+    { from: 'B', to: 'C', directed: true },
+    { from: 'C', to: 'D', directed: true },
+    { from: 'D', to: 'A', directed: true }
+  ]
+  
+  edges.forEach(edge => graph.addEdge(edge))
+  
+  // Create a tree
+  const tree = new Tree().moveTo({ x: 2, y: 0 })
+  tree.buildFromData({
+    label: 'Root',
+    children: [
+      { label: 'Child 1', children: [{ label: 'Leaf 1' }, { label: 'Leaf 2' }] },
+      { label: 'Child 2', children: [{ label: 'Leaf 3' }] }
+    ]
+  })
+  
+  scene1.add(graph, tree)
+  
+  await scene1.play(new Parallel([
+    new ExpandFromCenter(graph),
+    new ExpandFromCenter(tree)
+  ]))
+  
+  addLog('Graph and Tree test completed!')
+}
+
+async function testAnimationGroups() {
+  addLog('Testing AnimationGroup coordination...')
+  
+  scene2.stop()
+  
+  const objects = [
+    new Circle({ radius: 0.4, color: '#ff6b6b' }).move_to({ x: -2, y: 1 }),
+    new Rectangle({ width: 0.8, height: 0.8, color: '#10b981' }).move_to({ x: 0, y: 1 }),
+    new Text('Group!', { fontSize: 16, color: '#3b82f6' }).move_to({ x: 2, y: 1 })
+  ]
+  
+  scene2.add(...objects)
+  
+  // Test Sequence (one after another)
+  await scene2.play(new Sequence([
+    new ExpandFromCenter(objects[0]),
+    new ExpandFromCenter(objects[1]),  
+    new ExpandFromCenter(objects[2])
+  ]))
+  
+  await scene2.wait(0.5)
+  
+  // Test staggered animation
+  await scene2.play(new AnimationGroup([
+    new Spin(objects[0], 2),
+    new Wave(objects[1], 0.5, 3, 'vertical'),
+    new Flash(objects[2], { flashCount: 4 })
+  ], { groupType: 'staggered', staggerDelay: 0.3 }))
+  
+  addLog('AnimationGroup test completed!')
+}
+
+async function testUpdaterSystem() {
+  addLog('Testing Updater system...')
+  
+  scene1.stop()
+  
+  const clock = new Text('Time: 0.0s', { fontSize: 20, color: '#00ff00' }).move_to({ x: 0, y: 2 })
+  const spinner = new Rectangle({ width: 1, height: 0.1, color: '#ff6b6b' }).move_to({ x: 0, y: 0 })
+  
+  scene1.add(clock, spinner)
+  await scene1.play(new Parallel([new Appear(clock), new Appear(spinner)]))
+  
+  // Add updaters
+  let startTime = Date.now()
+  
+  scene1.addUpdater(() => {
+    const elapsed = (Date.now() - startTime) / 1000
+    clock.setText(`Time: ${elapsed.toFixed(1)}s`)
+  })
+  
+  scene1.addUpdater(() => {
+    const time = (Date.now() - startTime) / 1000
+    spinner.transform.rotate = time * 2 // Continuous rotation
+  })
+  
+  // Always redraw example
+  const pulse = new Circle({ radius: 0.5, color: '#3b82f6' }).move_to({ x: 0, y: -1.5 })
+  scene1.add(pulse)
+  await scene1.play(new Appear(pulse))
+  
+  scene1.alwaysRedraw(() => {
+    const time = (Date.now() - startTime) / 1000
+    const scale = 1 + 0.3 * Math.sin(time * 4)
+    pulse.transform.scale.x = scale
+    pulse.transform.scale.y = scale
+  })
+  
+  // Let it run for a bit
+  await scene1.wait(3)
+  
+  scene1.clearUpdaters()
+  addLog('Updater system test completed!')
+}
+
+// Add test buttons to the UI
+function addTestButtons() {
+  const buttonsContainer = document.querySelector('.controls')
+  if (!buttonsContainer) return
+  
+  const tests = [
+    { name: 'New Animations', fn: testNewAnimations },
+    { name: 'Scale Animations', fn: testScaleAnimations }, 
+    { name: 'Motion Animations', fn: testMotionAnimations },
+    { name: 'Highlight Effects', fn: testHighlightAnimations },
+    { name: 'MathText', fn: testMathText },
+    { name: 'Matrix & Table', fn: testMatrixAndTable },
+    { name: 'NumberLine', fn: testNumberLine },
+    { name: 'Graph & Tree', fn: testGraphAndTree },
+    { name: 'Animation Groups', fn: testAnimationGroups },
+    { name: 'Updater System', fn: testUpdaterSystem }
+  ]
+  
+  tests.forEach(test => {
+    const button = document.createElement('button')
+    button.textContent = test.name
+    button.onclick = () => {
+      addLog(`Starting ${test.name} test...`)
+      test.fn().catch(err => addLog(`Error in ${test.name}: ${err.message}`))
+    }
+    buttonsContainer.appendChild(button)
+  })
+}
+
 // Test basic functionality on load  
 setTimeout(() => {
-  addLog('Running simple Collatz test...')
-  testSimpleCollatz()
+  addLog('Adding comprehensive test buttons...')
+  addTestButtons()
+  addLog('Ready for comprehensive testing!')
 }, 500)
 
 setTimeout(() => {
-  addLog('Running simple 3D surface test...')
-  testSimple3DSurface()
-}, 2000)
+  addLog('Running New Animations demo...')
+  testNewAnimations()
+}, 1000)

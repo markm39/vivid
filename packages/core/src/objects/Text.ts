@@ -94,6 +94,16 @@ export class Text implements VividObject {
     }
   }
 
+  // Text manipulation methods
+  setText(newText: string): this {
+    this.text = newText
+    return this
+  }
+  
+  getText(): string {
+    return this.text
+  }
+
   // Manim-like positioning methods
   move_to(point: Point2D): this {
     this.transform.translate = { ...point }
@@ -118,14 +128,6 @@ export class Text implements VividObject {
   }
 
   // Text-specific methods
-  setText(text: string): this {
-    this.text = text
-    return this
-  }
-
-  getText(): string {
-    return this.text
-  }
 
   setFontSize(size: number): this {
     this.fontSize = size

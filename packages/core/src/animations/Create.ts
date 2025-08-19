@@ -10,6 +10,7 @@ export class Create implements Animation {
   completed: boolean = false
   
   private originalVisible: boolean
+  private hasStarted: boolean = false
 
   constructor(target: VividObject, options: AnimationOptions = {}) {
     
@@ -30,8 +31,18 @@ export class Create implements Animation {
     
   }
 
+  start(): void {
+    if (this.hasStarted) return
+    this.hasStarted = true
+    this.progress = 0
+    this.completed = false
+  }
+
   update(deltaTime: number): void {
     if (this.completed) return
+    if (!this.hasStarted) {
+      this.start()
+    }
 
     this.progress += deltaTime / this.duration
     
@@ -39,6 +50,8 @@ export class Create implements Animation {
       this.progress = 1
       this.completed = true
     }
+    
+    this.apply()
   }
 
   apply(): void {
@@ -58,5 +71,12 @@ export class Create implements Animation {
         y: t
       }
     }
+  }
+
+  reset(): void {
+    this.progress = 0
+    this.completed = false
+    this.hasStarted = false
+    this.target.visible = false
   }
 }
