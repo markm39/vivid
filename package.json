@@ -1,0 +1,39 @@
+{
+  "name": "vivid",
+  "version": "0.1.0",
+  "description": "Live mathematical and AI visualization library",
+  "type": "module",
+  "main": "packages/core/dist/index.js",
+  "types": "packages/core/dist/index.d.ts",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "test": "turbo run test",
+    "playground": "cd apps/playground && npm run dev",
+    "clean": "turbo run clean"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "devDependencies": {
+    "turbo": "^2.0.0",
+    "typescript": "^5.0.0",
+    "@types/node": "^20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-username/vivid.git"
+  },
+  "keywords": [
+    "animation",
+    "mathematics",
+    "visualization",
+    "webgl",
+    "canvas",
+    "interactive",
+    "education"
+  ],
+  "author": "Your Name",
+  "license": "MIT"
+}
