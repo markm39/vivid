@@ -1,24 +1,59 @@
 {
-  "name": "@vivid/core",
+  "name": "vivid-animations",
   "version": "0.1.0",
-  "description": "Core animation engine for Vivid",
+  "description": "A modern web-based animation library for mathematical visualizations - like Manim but live in the browser",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && npm run copy-types",
+    "copy-types": "cp src/types.ts dist/",
     "dev": "tsc --watch",
     "clean": "rm -rf dist",
-    "test": "vitest"
+    "test": "vitest",
+    "prepublishOnly": "npm run clean && npm run build"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
+  "keywords": [
+    "animation",
+    "mathematics",
+    "visualization",
+    "canvas",
+    "manim",
+    "math",
+    "education",
+    "2d",
+    "3d",
+    "graphics"
+  ],
+  "author": "Mark Miller",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/markmiller/vivid.git"
+  },
+  "homepage": "https://github.com/markmiller/vivid",
+  "bugs": {
+    "url": "https://github.com/markmiller/vivid/issues"
+  },
   "dependencies": {
     "eventemitter3": "^5.0.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
     "vitest": "^1.0.0"
+  },
+  "engines": {
+    "node": ">=16.0.0"
   }
 }

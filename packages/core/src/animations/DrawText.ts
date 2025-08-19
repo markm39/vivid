@@ -40,6 +40,8 @@ export class DrawText implements Animation {
     // Get original text if it's a Text object
     if ('getText' in this.textObject) {
       this.originalText = this.textObject.getText()
+    } else if ('getExpression' in this.textObject) {
+      this.originalText = this.textObject.getExpression()
     } else if ('text' in this.textObject) {
       this.originalText = this.textObject.text
     }
@@ -93,6 +95,8 @@ export class DrawText implements Animation {
   private updateDisplayedText(newText: string): void {
     if ('setText' in this.textObject) {
       this.textObject.setText(newText)
+    } else if ('setExpression' in this.textObject) {
+      this.textObject.setExpression(newText)
     } else if ('text' in this.textObject) {
       this.textObject.text = newText
     }
@@ -100,6 +104,9 @@ export class DrawText implements Animation {
 
   update(deltaTime: number): void {
     if (this.completed) return
+    if (!this.hasStarted) {
+      this.start()
+    }
 
     const elapsed = (Date.now() - this.startTime) / 1000
     const progress = Math.min(elapsed / this.duration, 1)
@@ -169,6 +176,8 @@ export class EraseText implements Animation {
     
     if ('getText' in this.textObject) {
       this.originalText = this.textObject.getText()
+    } else if ('getExpression' in this.textObject) {
+      this.originalText = this.textObject.getExpression()
     } else if ('text' in this.textObject) {
       this.originalText = this.textObject.text
     }
@@ -176,6 +185,9 @@ export class EraseText implements Animation {
 
   update(deltaTime: number): void {
     if (this.completed) return
+    if (!this.hasStarted) {
+      this.start()
+    }
 
     const elapsed = (Date.now() - this.startTime) / 1000
     const progress = Math.min(elapsed / this.duration, 1)
@@ -186,6 +198,8 @@ export class EraseText implements Animation {
     
     if ('setText' in this.textObject) {
       this.textObject.setText(currentText)
+    } else if ('setExpression' in this.textObject) {
+      this.textObject.setExpression(currentText)
     } else if ('text' in this.textObject) {
       this.textObject.text = currentText
     }
@@ -206,6 +220,8 @@ export class EraseText implements Animation {
     
     if ('setText' in this.textObject) {
       this.textObject.setText(this.originalText)
+    } else if ('setExpression' in this.textObject) {
+      this.textObject.setExpression(this.originalText)
     } else if ('text' in this.textObject) {
       this.textObject.text = this.originalText
     }

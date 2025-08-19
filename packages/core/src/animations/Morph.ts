@@ -54,6 +54,9 @@ export class Morph implements Animation {
 
   update(deltaTime: number): void {
     if (this.completed) return
+    if (!this.hasStarted) {
+      this.start()
+    }
 
     const elapsed = (Date.now() - this.startTime) / 1000
     const progress = Math.min(elapsed / this.duration, 1)
