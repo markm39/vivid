@@ -40,7 +40,8 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/markmiller/vivid.git"
+    "url": "https://github.com/markmiller/vivid.git",
+    "directory": "packages/core"
   },
   "homepage": "https://github.com/markmiller/vivid",
   "bugs": {

@@ -1,16 +1,20 @@
 {
   "name": "vivid",
   "version": "0.1.0",
-  "description": "Live mathematical and AI visualization library",
+  "description": "A modern web-based animation library for mathematical visualizations - like Manim but live in the browser",
   "type": "module",
-  "main": "packages/core/dist/index.js",
-  "types": "packages/core/dist/index.d.ts",
+  "private": true,
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
     "test": "turbo run test",
     "playground": "cd apps/playground && npm run dev",
-    "clean": "turbo run clean"
+    "clean": "turbo run clean",
+    "publish-core": "cd packages/core && npm publish",
+    "build-core": "cd packages/core && npm run build",
+    "lint": "turbo run lint",
+    "format": "prettier --write .",
+    "prepare": "husky install"
   },
   "workspaces": [
     "packages/*",
@@ -19,21 +23,38 @@
   "devDependencies": {
     "turbo": "^2.0.0",
     "typescript": "^5.0.0",
-    "@types/node": "^20.0.0"
+    "@types/node": "^20.0.0",
+    "prettier": "^3.0.0",
+    "husky": "^8.0.0",
+    "lint-staged": "^15.0.0"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-username/vivid.git"
+    "url": "https://github.com/markmiller/vivid.git"
+  },
+  "homepage": "https://github.com/markmiller/vivid",
+  "bugs": {
+    "url": "https://github.com/markmiller/vivid/issues"
   },
   "keywords": [
     "animation",
     "mathematics",
     "visualization",
-    "webgl",
     "canvas",
-    "interactive",
-    "education"
+    "manim",
+    "math",
+    "education",
+    "2d",
+    "3d",
+    "graphics",
+    "typescript",
+    "ai",
+    "interactive"
   ],
-  "author": "Your Name",
-  "license": "MIT"
+  "author": "Mark Miller",
+  "license": "MIT",
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=8.0.0"
+  }
 }
