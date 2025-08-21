@@ -2,9 +2,10 @@ import {
   Scene, Circle, MathText, Line, 
   Axes, Axes3D, FunctionPlot, ParametricSurface3D,
   Create, FadeIn, FadeOut, Transform, DrawText,
-  Flash,
+  Flash, PolygonFromPoints,
   PI
 } from '@vivid/core'
+import type { Point2D } from '@vivid/core'
 
 // Get canvas elements
 const canvas1 = document.getElementById('canvas1') as HTMLCanvasElement
@@ -38,10 +39,10 @@ async function gradientDescentDemo() {
   // Create coordinate system - shifted down to center the parabola better
   const axes = new Axes({
     xMin: -3, xMax: 3,
-    yMin: -1, yMax: 3,  // Shifted down by 1 unit to center the action
+    yMin: 0, yMax: 3,  // Shifted down by 1 unit to center the action
     showGrid: true
   })
-  
+
   // Objective function: f(x) = x² + 0.5x + 1
   const objectiveFunc = new FunctionPlot(
     (x: number) => x * x + 0.5 * x + 1,
@@ -54,11 +55,11 @@ async function gradientDescentDemo() {
   
   // Title using MathText with proper LaTeX for better formula rendering
   const title = new MathText('\\text{Gradient Descent: } f(x) = x^2 + 0.5x + 1')
-  title.move_to({ x: 0, y: 2.7 })  // Adjusted for new coordinate system
+  title.move_to({ x: 0, y: 0.5 })  // Adjusted for new coordinate system
   title.setFontSize(20)
   
   // Move the entire coordinate system down on the canvas
-  axes.move_to({ x: 0, y: -1 })
+  axes.move_to({ x: 0, y: -1.5 })
   
   // Associate the function plot with the axes so it moves with them
   objectiveFunc.setCoordinateSystem(axes)
@@ -143,9 +144,13 @@ async function gradientDescentDemo() {
     // Check for convergence
     if (Math.abs(gradient) < 0.1) {
       const convergedText = new MathText('\\text{✓ Converged!}')
-      convergedText.move_to({ x: 1, y: -0.7 })  // Adjusted for new coordinate system
+      convergedText.move_to({ x: -2, y: -0.7 })  // Adjusted for new coordinate system
       convergedText.setCoordinateSystem(axes)
       scene1.add(convergedText)
+      await scene1.play(new FadeOut(valueDisplay))
+      await scene1.play(new FadeOut(title))
+      await new Promise(resolve => setTimeout(resolve, 500))
+
       await scene1.play(new FadeIn(convergedText))
       break
     }
@@ -220,7 +225,7 @@ async function torusDemo() {
   
   // Add equation display with proper LaTeX math notation
   const equation = new MathText('\\text{Torus: } \\begin{cases} x = (R + r\\cos v)\\cos u \\\\\\\\ y = (R + r\\cos v)\\sin u \\\\\\\\ z = r\\sin v \\end{cases}')
-  equation.move_to({ x: 0, y: -2.5 })
+  equation.move_to({ x: -3, y: -3 })
   equation.setFontSize(16)
   equation.setCoordinateSystem(axes3d)
   
@@ -269,12 +274,12 @@ async function fourierSeriesDemo() {
   
   // Title
   const title = new MathText('\\text{Fourier Series Approximation of Square Wave}')
-  title.move_to({ x: 0, y: 1.3 })
+  title.move_to({ x: -1.5, y: 1.7 })
   title.setCoordinateSystem(axes)
   
   // Terms counter
   const termCounter = new MathText('\\text{Terms: } 1')
-  termCounter.move_to({ x: -2.5, y: -1.3 })
+  termCounter.move_to({ x: -2.5, y: -2 })
   termCounter.setCoordinateSystem(axes)
   
   scene1.add(axes)
@@ -366,11 +371,15 @@ async function mandelbrotDemo() {
   const axes = new Axes({
     xMin: -2.5, xMax: 1.5,
     yMin: -2, yMax: 2,
-    showGrid: true
+    showGrid: true,
+    axisColor: {r: 0, g: 0, b: 0, a: 0},
+    tickColor: {r: 0, g: 0, b: 0, a: 0},
+    gridColor: {r: 0, g: 0, b: 0, a: 0},
+    showLabels: false,
   })
   
   const title = new MathText('\\text{Mandelbrot Set: } z_{n+1} = z_n^2 + c')
-  title.move_to({ x: 0, y: 1.8 })
+  title.move_to({ x: -1.5, y: 2.1 })
   title.setCoordinateSystem(axes)
   
   scene2.add(axes)
@@ -944,3 +953,326 @@ addLog('  4. Mandelbrot Fractal Generation')
 addLog('  5. Particle Physics System')
 addLog('  6. Riemann Hypothesis & Zeta Function')
 addLog('🎮 Click any example button to begin!')
+
+// ============ BEAUTIFUL MATH VISUALIZATIONS ============
+
+// 1. LORENZ ATTRACTOR - CHAOS THEORY
+async function lorenzAttractor() {
+  addLog('🌪️ Generating Lorenz Attractor (Chaos Theory)...')
+  
+  scene1.stop()
+  
+  // Parameters for the Lorenz system
+  const sigma = 10
+  const rho = 28
+  const beta = 8/3
+  const dt = 0.01
+  
+  // Create coordinate system (invisible - just for scaling)
+  const axes = new Axes({
+    xMin: -25, xMax: 25,
+    yMin: -30, yMax: 30,
+    showGrid: false,
+    showTickMarks: false,
+    showLabels: false,
+    axisColor: { r: 0, g: 0, b: 0, a: 0 }, // Invisible axes
+    width: 600,
+    height: 400,
+    maintainAspectRatio: false
+  })
+  axes.move_to({ x: 0, y: 0 })
+  
+  scene1.add(axes)
+  await scene1.play(new Create(axes, { duration: 0.5 }))
+  
+  // Initial conditions
+  let x = 1, y = 1, z = 1
+  const points: Point2D[] = []
+  
+  // Generate trajectory
+  for (let i = 0; i < 5000; i++) {
+    // Lorenz equations
+    const dx = sigma * (y - x)
+    const dy = x * (rho - z) - y
+    const dz = x * y - beta * z
+    
+    x += dx * dt
+    y += dy * dt
+    z += dz * dt
+    
+    // Project 3D to 2D (XY plane with some perspective)
+    points.push({ x: x, y: y })
+  }
+  
+  // Create colored trajectory with gradient
+  const colors = ['#ff0080', '#8000ff', '#0080ff', '#00ff80', '#ff8000']
+  const segmentSize = Math.floor(points.length / colors.length)
+  
+  for (let i = 0; i < colors.length; i++) {
+    const segmentPoints = points.slice(i * segmentSize, (i + 1) * segmentSize)
+    if (segmentPoints.length > 1) {
+      const trajectory = new PolygonFromPoints(segmentPoints, {
+        closed: false,
+        smooth: true,
+        color: colors[i],
+        strokeWidth: 2
+      })
+      trajectory.setCoordinateSystem(axes)
+      
+      scene1.add(trajectory)
+      await scene1.play(new Create(trajectory, { duration: 1 }))
+    }
+  }
+  
+  // Add title
+  const title = new MathText('\\text{Lorenz Attractor: } dx/dt = \\sigma(y-x)')
+  title.move_to({ x: 0, y: 25 })
+  title.setFontSize(16)
+  title.setCoordinateSystem(axes)
+  
+  scene1.add(title)
+  await scene1.play(new FadeIn(title, { duration: 1 }))
+  
+  addLog('✅ Lorenz Attractor visualization completed!')
+}
+
+// HSL to RGB conversion helper
+function hslToRgb(h: number, s: number, l: number): { r: number, g: number, b: number, a: number } {
+  h = h / 360
+  const c = (1 - Math.abs(2 * l - 1)) * s
+  const x = c * (1 - Math.abs((h * 6) % 2 - 1))
+  const m = l - c / 2
+  
+  let r = 0, g = 0, b = 0
+  
+  if (0 <= h && h < 1/6) {
+    r = c; g = x; b = 0
+  } else if (1/6 <= h && h < 2/6) {
+    r = x; g = c; b = 0
+  } else if (2/6 <= h && h < 3/6) {
+    r = 0; g = c; b = x
+  } else if (3/6 <= h && h < 4/6) {
+    r = 0; g = x; b = c
+  } else if (4/6 <= h && h < 5/6) {
+    r = x; g = 0; b = c
+  } else if (5/6 <= h && h < 1) {
+    r = c; g = 0; b = x
+  }
+  
+  return {
+    r: r + m,
+    g: g + m,
+    b: b + m,
+    a: 1
+  }
+}
+
+// 2. JULIA SET FRACTAL
+async function juliaSetFractal() {
+  addLog('🌌 Generating Julia Set Fractal...')
+  
+  scene1.stop()
+  
+  // Julia set parameters
+  const c = { x: -0.7, y: 0.27015 } // Beautiful Julia set constant
+  const maxIterations = 100
+  const resolution = 200
+  
+  // Create coordinate system (invisible - just for scaling)
+  const axes = new Axes({
+    xMin: -2, xMax: 2,
+    yMin: -2, yMax: 2,
+    showGrid: false,
+    showTickMarks: false,
+    showLabels: false,
+    axisColor: { r: 0, g: 0, b: 0, a: 0 }, // Invisible axes
+    width: 600,
+    height: 600,
+    maintainAspectRatio: true
+  })
+  axes.move_to({ x: 0, y: 0 })
+  
+  scene1.add(axes)
+  await scene1.play(new Create(axes, { duration: 0.5 }))
+  
+  // Generate Julia set points
+  const points: any[] = []
+  
+  for (let i = 0; i < resolution; i++) {
+    for (let j = 0; j < resolution; j++) {
+      const x = -2 + (i / resolution) * 4
+      const y = -2 + (j / resolution) * 4
+      
+      let zx = x, zy = y
+      let iteration = 0
+      
+      // Julia set iteration
+      while (zx * zx + zy * zy < 4 && iteration < maxIterations) {
+        const xtemp = zx * zx - zy * zy + c.x
+        zy = 2 * zx * zy + c.y
+        zx = xtemp
+        iteration++
+      }
+      
+      if (iteration < maxIterations) {
+        // Color based on iteration count - convert HSL to RGB
+        const hue = (iteration / maxIterations) * 360
+        const rgb = hslToRgb(hue, 1, 0.5)
+        
+        points.push({
+          position: { x, y },
+          iteration,
+          color: rgb
+        })
+      }
+    }
+  }
+  
+  // Create circles for fractal points
+  addLog(`🎨 Rendering ${points.length} colorful fractal points...`)
+  
+  points.forEach((point, index) => {
+    const dot = new Circle({ 
+      radius: 0.015, 
+      color: point.color,
+      fillOpacity: 0.8
+    })
+    dot.move_to(point.position)
+    dot.setCoordinateSystem(axes)
+    scene1.add(dot)
+    
+    // Add points in batches to show progress
+    if (index % 1000 === 0) {
+      addLog(`  📍 Added ${index + 1} points...`)
+    }
+  })
+  
+  // Add title
+  const title = new MathText('\\text{Julia Set: } z_{n+1} = z_n^2 + c')
+  title.move_to({ x: 0, y: 1.7 })
+  title.setFontSize(14)
+  title.setCoordinateSystem(axes)
+  
+  scene1.add(title)
+  await scene1.play(new FadeIn(title, { duration: 1 }))
+  
+  addLog('✅ Julia Set fractal completed!')
+}
+
+// 3. FOURIER EPICYCLES (DRAWING WITH CIRCLES)
+async function fourierEpicycles() {
+  addLog('🎡 Creating Fourier Epicycles...')
+  
+  scene1.stop()
+  
+  // Create coordinate system
+  const axes = new Axes({
+    xMin: -3, xMax: 3,
+    yMin: -3, yMax: 3,
+    showGrid: true,
+    width: 600,
+    height: 600,
+    maintainAspectRatio: true
+  })
+  axes.move_to({ x: 0, y: 0 })
+  
+  scene1.add(axes)
+  await scene1.play(new Create(axes, { duration: 0.5 }))
+  
+  // Fourier coefficients for a simple shape (square wave approximation)
+  const coefficients = [
+    { a: 0, b: 1.27, freq: 1 },
+    { a: 0, b: 0.42, freq: 3 },
+    { a: 0, b: 0.25, freq: 5 },
+    { a: 0, b: 0.18, freq: 7 },
+    { a: 0, b: 0.14, freq: 9 }
+  ]
+  
+  const circles: Circle[] = []
+  const lines: Line[] = []
+  let time = 0
+  const dt = 0.05
+  const path: Point2D[] = []
+  
+  // Create circles for each frequency component
+  coefficients.forEach((coeff, i) => {
+    const radius = Math.sqrt(coeff.a * coeff.a + coeff.b * coeff.b)
+    const circle = new Circle({ 
+      radius, 
+      color: `hsl(${i * 60}, 70%, 60%)`,
+      fillOpacity: 0.1,
+      strokeWidth: 2
+    })
+    circle.setCoordinateSystem(axes)
+    circles.push(circle)
+    scene1.add(circle)
+    
+    if (i > 0) {
+      const line = new Line({ x: 0, y: 0 }, { x: 0, y: 0 }, {
+        color: `hsl(${i * 60}, 70%, 60%)`,
+        strokeWidth: 2
+      })
+      line.setCoordinateSystem(axes)
+      lines.push(line)
+      scene1.add(line)
+    }
+  })
+  
+  // Animation loop
+  for (let frame = 0; frame < 200; frame++) {
+    let x = 0, y = 0
+    
+    // Calculate position of each epicycle
+    coefficients.forEach((coeff, i) => {
+      const angle = coeff.freq * time
+      const radius = Math.sqrt(coeff.a * coeff.a + coeff.b * coeff.b)
+      
+      const newX = x + radius * Math.cos(angle)
+      const newY = y + radius * Math.sin(angle)
+      
+      // Update circle position
+      circles[i].move_to({ x, y })
+      
+      // Update connecting line
+      if (i > 0) {
+        lines[i - 1].setPoints({ x, y }, { x: newX, y: newY })
+      }
+      
+      x = newX
+      y = newY
+    })
+    
+    // Add current point to path
+    path.push({ x, y })
+    
+    // Draw the traced path
+    if (path.length > 1) {
+      const pathLine = new PolygonFromPoints(path.slice(-2), {
+        closed: false,
+        color: '#ffffff',
+        strokeWidth: 3
+      })
+      pathLine.setCoordinateSystem(axes)
+      scene1.add(pathLine)
+    }
+    
+    time += dt
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+  
+  // Add title
+  const title = new MathText('\\text{Fourier Epicycles}')
+  title.move_to({ x: 0, y: 2.5 })
+  title.setFontSize(16)
+  title.setCoordinateSystem(axes)
+  
+  scene1.add(title)
+  await scene1.play(new FadeIn(title, { duration: 1 }))
+  
+  addLog('✅ Fourier Epicycles completed!')
+}
+
+// Add buttons for the new visualizations
+document.getElementById('lorenz')?.addEventListener('click', lorenzAttractor)
+document.getElementById('julia')?.addEventListener('click', juliaSetFractal) 
+document.getElementById('epicycles')?.addEventListener('click', fourierEpicycles)
