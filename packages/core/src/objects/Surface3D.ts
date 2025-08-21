@@ -1,5 +1,6 @@
-import type { VividObject, Point2D, Point3D, Color, Transform2D, Camera3D } from '../types.js'
+import type { VividObject, Point2D, Point3D, Color, Transform2D, Camera3D, Scale2D } from '../types.js'
 import { generateId } from '../utils.js'
+import { CoordinateSystemUtils } from '../CoordinateSystem.js'
 
 export type Function3D = (x: number, y: number) => number
 
@@ -21,6 +22,7 @@ export class Surface3D implements VividObject {
   transform: Transform2D
   color: Color
   visible: boolean = true
+  coordinateSystem?: VividObject
 
   private func: Function3D
   private xMin: number
@@ -64,9 +66,9 @@ export class Surface3D implements VividObject {
     if (typeof color === 'string') {
       const hex = color.replace('#', '')
       return {
-        r: parseInt(hex.substr(0, 2), 16) / 255,
-        g: parseInt(hex.substr(2, 2), 16) / 255,
-        b: parseInt(hex.substr(4, 2), 16) / 255,
+        r: parseInt(hex.substring(0, 2), 16) / 255,
+        g: parseInt(hex.substring(2, 4), 16) / 255,
+        b: parseInt(hex.substring(4, 6), 16) / 255,
         a: 1
       }
     }
@@ -144,7 +146,8 @@ export class Surface3D implements VividObject {
     
     // Simple orthographic projection from camera direction
     // This creates a view transformation based on camera position
-    const scale = 60
+    const scale = CoordinateSystemUtils.getEffectiveScale2D(this)
+    const avgScale = (scale.x + scale.y) / 2
     
     // Calculate view angles from camera position
     const theta = Math.atan2(camY, camX) // Rotation around Z-axis
@@ -166,8 +169,8 @@ export class Surface3D implements VividObject {
     const y2 = y1 * cosPhi + z1 * sinPhi  // Z contributes to Y (upward)
     
     return {
-      x: x2 * scale,
-      y: y2 * scale
+      x: x2 * avgScale,
+      y: y2 * avgScale
     }
   }
 
@@ -178,10 +181,10 @@ export class Surface3D implements VividObject {
   render(ctx: CanvasRenderingContext2D): void {
     ctx.save()
     
-    // Apply 2D transform
-    ctx.translate(this.transform.translate.x * 80, this.transform.translate.y * 80)
-    ctx.scale(this.transform.scale.x, this.transform.scale.y)
-    ctx.rotate(this.transform.rotate)
+    // Apply world transform (including coordinate system)
+    const worldTransform = this.getWorldTransform()
+    const scale = CoordinateSystemUtils.getEffectiveScale2D(this)
+    CoordinateSystemUtils.applyTransformToContextWithScale2D(ctx, worldTransform, scale)
 
     if (this.wireframe || this.showMesh) {
       // Draw wireframe/mesh
@@ -286,5 +289,15 @@ export class Surface3D implements VividObject {
       z: radius * sinPhi
     }
     return this
+  }
+
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
   }
 }

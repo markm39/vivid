@@ -9,12 +9,13 @@ export { Circle } from './objects/Circle.js'
 export { Text, MathSymbols } from './objects/Text.js'
 export { Rectangle } from './objects/Rectangle.js'
 export { Line } from './objects/Line.js'
-export { Axes } from './objects/Axes.js'
+export { Axes, type AxesOptions } from './objects/Axes.js'
 export { Axes3D } from './objects/Axes3D.js'
 export { FunctionPlot, MathFunctions } from './objects/FunctionPlot.js'
 export { Vector3D } from './objects/Vector3D.js'
 export { PolygonFromPoints } from './objects/PolygonFromPoints.js'
 export { Surface3D } from './objects/Surface3D.js'
+export { ParametricSurface3D } from './objects/ParametricSurface3D.js'
 export { NumericValue } from './objects/NumericValue.js'
 export { HighlightBox, UnderlineBox } from './objects/HighlightBox.js'
 export { MathText } from './objects/MathText.js'
@@ -43,6 +44,9 @@ export type { UpdaterFunction, UpdaterCondition, UpdaterOptions } from './Update
 // Types
 export type * from './types.js'
 export type { FunctionType, ParametricFunction } from './objects/FunctionPlot.js'
+
+// Coordinate system utilities
+export { CoordinateSystemUtils, withCoordinateSystem } from './CoordinateSystem.js'
 
 // Utils and constants
 export { 

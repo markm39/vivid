@@ -1,5 +1,6 @@
-import type { VividObject, Point2D, Color, Transform2D } from '../types.js'
+import type { VividObject, Point2D, Color, Transform2D, Scale2D } from '../types.js'
 import { generateId } from '../utils.js'
+import { CoordinateSystemUtils } from '../CoordinateSystem.js'
 
 export interface LineOptions {
   start?: Point2D
@@ -15,6 +16,7 @@ export class Line implements VividObject {
   transform: Transform2D
   color: Color
   visible: boolean = true
+  coordinateSystem?: VividObject
 
   private start: Point2D
   private end: Point2D
@@ -58,11 +60,10 @@ export class Line implements VividObject {
   render(ctx: CanvasRenderingContext2D): void {
     ctx.save()
     
-    // Apply transform
-    const scale = 80 // Scale for visibility
-    ctx.translate(this.transform.translate.x * scale, this.transform.translate.y * scale)
-    ctx.scale(this.transform.scale.x, this.transform.scale.y)
-    ctx.rotate(this.transform.rotate)
+    // Apply world transform (includes coordinate system)
+    const worldTransform = this.getWorldTransform()
+    const scale = CoordinateSystemUtils.getEffectiveScale2D(this)
+    CoordinateSystemUtils.applyTransformToContextWithScale2D(ctx, worldTransform, scale)
 
     // Set line properties
     ctx.strokeStyle = `rgba(${Math.round(this.color.r * 255)}, ${Math.round(this.color.g * 255)}, ${Math.round(this.color.b * 255)}, ${this.color.a})`
@@ -76,8 +77,8 @@ export class Line implements VividObject {
 
     // Draw line
     ctx.beginPath()
-    ctx.moveTo(this.start.x * scale, this.start.y * scale)
-    ctx.lineTo(this.end.x * scale, this.end.y * scale)
+    ctx.moveTo(this.start.x * scale.x, this.start.y * scale.y)
+    ctx.lineTo(this.end.x * scale.x, this.end.y * scale.y)
     ctx.stroke()
 
     // Reset line dash
@@ -171,5 +172,15 @@ export class Line implements VividObject {
         return this.rotate(angle)
       }
     }
+  }
+  
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+  
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
   }
 }

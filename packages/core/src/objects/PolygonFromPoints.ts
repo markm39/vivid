@@ -1,5 +1,6 @@
-import type { VividObject, Point2D, Color, Transform2D } from '../types.js'
+import type { VividObject, Point2D, Color, Transform2D, Scale2D } from '../types.js'
 import { generateId } from '../utils.js'
+import { CoordinateSystemUtils } from '../CoordinateSystem.js'
 
 export interface PolygonFromPointsOptions {
   points?: Point2D[]
@@ -19,6 +20,7 @@ export class PolygonFromPoints implements VividObject {
   transform: Transform2D
   color: Color
   visible: boolean = true
+  coordinateSystem?: VividObject
 
   points: Point2D[]
   private fillOpacity: number
@@ -54,9 +56,9 @@ export class PolygonFromPoints implements VividObject {
     if (typeof color === 'string') {
       const hex = color.replace('#', '')
       return {
-        r: parseInt(hex.substr(0, 2), 16) / 255,
-        g: parseInt(hex.substr(2, 2), 16) / 255,
-        b: parseInt(hex.substr(4, 2), 16) / 255,
+        r: parseInt(hex.substring(0, 2), 16) / 255,
+        g: parseInt(hex.substring(2, 4), 16) / 255,
+        b: parseInt(hex.substring(4, 6), 16) / 255,
         a: 1
       }
     }
@@ -72,11 +74,10 @@ export class PolygonFromPoints implements VividObject {
 
     ctx.save()
     
-    // Apply transform
-    const scale = 80 // Scale for visibility
-    ctx.translate(this.transform.translate.x * scale, this.transform.translate.y * scale)
-    ctx.scale(this.transform.scale.x, this.transform.scale.y)
-    ctx.rotate(this.transform.rotate)
+    // Apply world transform (including coordinate system)
+    const worldTransform = this.getWorldTransform()
+    const scale = CoordinateSystemUtils.getEffectiveScale2D(this)
+    CoordinateSystemUtils.applyTransformToContextWithScale2D(ctx, worldTransform, scale)
 
     // Draw the polygon/polyline
     this.drawShape(ctx, scale)
@@ -89,12 +90,12 @@ export class PolygonFromPoints implements VividObject {
     ctx.restore()
   }
 
-  private drawShape(ctx: CanvasRenderingContext2D, scale: number): void {
+  private drawShape(ctx: CanvasRenderingContext2D, scale: Scale2D): void {
     ctx.beginPath()
 
     if (this.smooth && this.points.length > 2) {
       // Draw smooth curves using quadratic curves
-      ctx.moveTo(this.points[0].x * scale, this.points[0].y * scale)
+      ctx.moveTo(this.points[0].x * scale.x, this.points[0].y * scale.y)
       
       for (let i = 1; i < this.points.length - 1; i++) {
         const prev = this.points[i - 1]
@@ -102,10 +103,10 @@ export class PolygonFromPoints implements VividObject {
         const next = this.points[i + 1]
         
         // Calculate control points for smooth curve
-        const cp1x = curr.x * scale
-        const cp1y = curr.y * scale
-        const x = (curr.x + next.x) / 2 * scale
-        const y = (curr.y + next.y) / 2 * scale
+        const cp1x = curr.x * scale.x
+        const cp1y = curr.y * scale.y
+        const x = (curr.x + next.x) / 2 * scale.x
+        const y = (curr.y + next.y) / 2 * scale.y
         
         ctx.quadraticCurveTo(cp1x, cp1y, x, y)
       }
@@ -114,17 +115,17 @@ export class PolygonFromPoints implements VividObject {
       if (this.closed && this.points.length > 2) {
         const lastPoint = this.points[this.points.length - 1]
         const firstPoint = this.points[0]
-        ctx.quadraticCurveTo(lastPoint.x * scale, lastPoint.y * scale, firstPoint.x * scale, firstPoint.y * scale)
+        ctx.quadraticCurveTo(lastPoint.x * scale.x, lastPoint.y * scale.y, firstPoint.x * scale.x, firstPoint.y * scale.y)
       } else {
         const lastPoint = this.points[this.points.length - 1]
-        ctx.lineTo(lastPoint.x * scale, lastPoint.y * scale)
+        ctx.lineTo(lastPoint.x * scale.x, lastPoint.y * scale.y)
       }
     } else {
       // Draw straight lines
-      ctx.moveTo(this.points[0].x * scale, this.points[0].y * scale)
+      ctx.moveTo(this.points[0].x * scale.x, this.points[0].y * scale.y)
       
       for (let i = 1; i < this.points.length; i++) {
-        ctx.lineTo(this.points[i].x * scale, this.points[i].y * scale)
+        ctx.lineTo(this.points[i].x * scale.x, this.points[i].y * scale.y)
       }
       
       if (this.closed) {
@@ -148,12 +149,13 @@ export class PolygonFromPoints implements VividObject {
     }
   }
 
-  private drawPoints(ctx: CanvasRenderingContext2D, scale: number): void {
+  private drawPoints(ctx: CanvasRenderingContext2D, scale: Scale2D): void {
     ctx.fillStyle = `rgba(${Math.round(this.pointColor.r * 255)}, ${Math.round(this.pointColor.g * 255)}, ${Math.round(this.pointColor.b * 255)}, 1)`
     
     for (const point of this.points) {
       ctx.beginPath()
-      ctx.arc(point.x * scale, point.y * scale, this.pointSize, 0, Math.PI * 2)
+      const avgScale = (scale.x + scale.y) / 2
+      ctx.arc(point.x * scale.x, point.y * scale.y, this.pointSize * avgScale / 80, 0, Math.PI * 2)
       ctx.fill()
     }
   }
@@ -333,5 +335,15 @@ export class PolygonFromPoints implements VividObject {
         return this.rotate(angle)
       }
     }
+  }
+
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
   }
 }

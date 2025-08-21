@@ -48,7 +48,8 @@
     "url": "https://github.com/markmiller/vivid/issues"
   },
   "dependencies": {
-    "eventemitter3": "^5.0.0"
+    "eventemitter3": "^5.0.0",
+    "katex": "^0.16.22"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

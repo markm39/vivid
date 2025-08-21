@@ -1,5 +1,7 @@
-import type { VividObject, Point2D, Color, Transform2D } from '../types.js'
+import type { VividObject, Point2D, Color, Transform2D, Scale2D } from '../types.js'
 import { generateId } from '../utils.js'
+import { CoordinateSystemUtils } from '../CoordinateSystem.js'
+import * as katex from 'katex'
 
 export interface MathTextOptions {
   fontSize?: number
@@ -7,7 +9,7 @@ export interface MathTextOptions {
   backgroundColor?: Color | string
   fontFamily?: string
   padding?: number
-  renderMode?: 'katex' | 'mathjax' | 'unicode' | 'svg'
+  renderMode?: 'katex' | 'unicode'
 }
 
 export class MathText implements VividObject {
@@ -15,13 +17,14 @@ export class MathText implements VividObject {
   transform: Transform2D
   color: Color
   visible: boolean = true
+  coordinateSystem?: VividObject
 
   private mathExpression: string
   private fontSize: number
   private fontFamily: string
   private backgroundColor: Color | null
   private padding: number
-  private renderMode: 'katex' | 'mathjax' | 'unicode' | 'svg'
+  private renderMode: 'katex' | 'unicode'
   private renderedContent: string = ''
   private textMetrics: { width: number; height: number } = { width: 0, height: 0 }
 
@@ -31,7 +34,7 @@ export class MathText implements VividObject {
     this.fontSize = options.fontSize ?? 16
     this.fontFamily = options.fontFamily ?? 'Computer Modern, Times, serif'
     this.padding = options.padding ?? 0.1
-    this.renderMode = options.renderMode ?? 'unicode'
+    this.renderMode = options.renderMode ?? 'katex'
     
     this.color = this.parseColor(options.color ?? '#ffffff')
     this.backgroundColor = options.backgroundColor ? this.parseColor(options.backgroundColor) : null
@@ -49,9 +52,9 @@ export class MathText implements VividObject {
     if (typeof color === 'string') {
       const hex = color.replace('#', '')
       return {
-        r: parseInt(hex.substr(0, 2), 16) / 255,
-        g: parseInt(hex.substr(2, 2), 16) / 255,
-        b: parseInt(hex.substr(4, 2), 16) / 255,
+        r: parseInt(hex.substring(0, 2), 16) / 255,
+        g: parseInt(hex.substring(2, 4), 16) / 255,
+        b: parseInt(hex.substring(4, 6), 16) / 255,
         a: 1
       }
     }
@@ -60,19 +63,14 @@ export class MathText implements VividObject {
 
   private processExpression(): void {
     switch (this.renderMode) {
+      case 'katex':
+        this.renderedContent = this.renderWithKaTeX(this.mathExpression)
+        break
       case 'unicode':
         this.renderedContent = this.convertToUnicode(this.mathExpression)
         break
-      case 'svg':
-        this.renderedContent = this.convertToSVG(this.mathExpression)
-        break
-      case 'katex':
-      case 'mathjax':
-        // For now, fall back to unicode until proper LaTeX rendering is implemented
-        this.renderedContent = this.convertToUnicode(this.mathExpression)
-        break
       default:
-        this.renderedContent = this.mathExpression
+        this.renderedContent = this.renderWithKaTeX(this.mathExpression)
     }
   }
 
@@ -126,7 +124,9 @@ export class MathText implements VividObject {
 
     let result = expression
     for (const [latex, unicode] of Object.entries(conversions)) {
-      result = result.replace(new RegExp(latex.replace(/\\/g, '\\\\'), 'g'), unicode)
+      // Escape regex special characters properly
+      const escapedLatex = latex.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      result = result.replace(new RegExp(escapedLatex, 'g'), unicode)
     }
 
     // Handle simple fractions like \frac{a}{b}
@@ -144,9 +144,101 @@ export class MathText implements VividObject {
     return result
   }
 
-  private convertToSVG(expression: string): string {
-    // Placeholder for SVG rendering - would integrate with a math rendering library
-    return this.convertToUnicode(expression)
+  private cachedSvgImage: HTMLImageElement | null = null
+  private lastExpression: string = ''
+
+  private renderWithKaTeX(expression: string): string {
+    try {
+      
+      // Use KaTeX to render LaTeX to HTML string  
+      const htmlString = katex.renderToString(expression, {
+        throwOnError: false,
+        displayMode: false,
+        output: 'html'
+      })
+      
+      
+      // If expression changed, clear cached image to trigger re-render
+      if (expression !== this.lastExpression) {
+        this.cachedSvgImage = null
+        this.lastExpression = expression
+        
+        // Create SVG with embedded HTML (foreignObject) for rendering to canvas
+        this.createSvgImage(htmlString)
+      } else {
+      }
+      
+      return htmlString
+    } catch (error) {
+      // Fall back to Unicode if KaTeX fails
+      return this.convertToUnicode(expression)
+    }
+  }
+
+  private createSvgImage(htmlString: string): void {
+    try {
+      
+      // Create a temporary element to measure dimensions
+      const tempDiv = document.createElement('div')
+      tempDiv.style.position = 'absolute'
+      tempDiv.style.left = '-9999px'
+      tempDiv.style.fontSize = `${this.fontSize}px`
+      tempDiv.style.fontFamily = this.fontFamily
+      tempDiv.style.visibility = 'hidden'
+      tempDiv.innerHTML = htmlString
+      document.body.appendChild(tempDiv)
+      
+      const rect = tempDiv.getBoundingClientRect()
+      const width = Math.max(rect.width, 20)
+      const height = Math.max(rect.height, 20)
+      
+      
+      // Store metrics - use dynamic scale
+      const currentScale = CoordinateSystemUtils.getEffectiveScale2D(this)
+      const avgScale = (currentScale.x + currentScale.y) / 2
+      this.textMetrics.width = width / avgScale
+      this.textMetrics.height = height / avgScale
+      
+      // Create SVG with foreignObject containing the rendered HTML
+      const svgString = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+          <foreignObject width="100%" height="100%">
+            <div xmlns="http://www.w3.org/1999/xhtml" style="
+              font-size: ${this.fontSize}px; 
+              font-family: ${this.fontFamily}; 
+              color: rgba(${Math.round(this.color.r * 255)}, ${Math.round(this.color.g * 255)}, ${Math.round(this.color.b * 255)}, ${this.color.a});
+              margin: 0;
+              padding: 0;
+            ">
+              ${htmlString}
+            </div>
+          </foreignObject>
+        </svg>
+      `
+      
+      
+      // Create image from SVG
+      this.cachedSvgImage = new Image()
+      const svgBlob = new Blob([svgString], { type: 'image/svg+xml' })
+      const url = URL.createObjectURL(svgBlob)
+      
+      this.cachedSvgImage.onload = () => {
+        URL.revokeObjectURL(url)
+      }
+      
+      this.cachedSvgImage.onerror = (error) => {
+        URL.revokeObjectURL(url)
+        this.cachedSvgImage = null
+      }
+      
+      this.cachedSvgImage.src = url
+      
+      // Clean up temp element
+      document.body.removeChild(tempDiv)
+      
+    } catch (error) {
+      this.cachedSvgImage = null
+    }
   }
 
   update(deltaTime: number): void {
@@ -158,36 +250,55 @@ export class MathText implements VividObject {
 
     ctx.save()
 
-    // Apply 2D transform
-    ctx.translate(this.transform.translate.x * 80, this.transform.translate.y * 80)
-    ctx.scale(this.transform.scale.x, this.transform.scale.y)
-    ctx.rotate(this.transform.rotate)
+    // Apply world transform (includes coordinate system)
+    const worldTransform = this.getWorldTransform()
+    const scale = CoordinateSystemUtils.getEffectiveScale2D(this)
+    
+    // Apply transform manually for text (special handling for Y-axis)
+    ctx.translate(worldTransform.translate.x * scale.x, worldTransform.translate.y * scale.y)
+    ctx.scale(worldTransform.scale.x, -worldTransform.scale.y) // Flip Y to counteract canvas coordinates
+    ctx.rotate(-worldTransform.rotate) // Negative to counteract the Y flip
 
-    // Calculate text metrics
-    ctx.font = `${this.fontSize}px ${this.fontFamily}`
-    const metrics = ctx.measureText(this.renderedContent)
-    this.textMetrics.width = metrics.width / 80
-    this.textMetrics.height = this.fontSize / 80
+    // Check if we have a rendered SVG image from KaTeX
+    if (this.renderMode === 'katex' && this.cachedSvgImage && this.cachedSvgImage.complete) {
+      // Draw the pre-rendered KaTeX SVG image
+      ctx.drawImage(this.cachedSvgImage, 0, -this.cachedSvgImage.height)
+    } else {
+      if (this.renderMode === 'katex') {
+      }
+      
+      // Fall back to Unicode or text rendering
+      let textToRender = this.renderMode === 'unicode' ? this.renderedContent : this.convertToUnicode(this.mathExpression)
+      
+      // Calculate text metrics
+      ctx.font = `${this.fontSize}px ${this.fontFamily}`
+      const metrics = ctx.measureText(textToRender)
+      const currentScale = CoordinateSystemUtils.getEffectiveScale2D(this)
+      const avgScale = (currentScale.x + currentScale.y) / 2
+      this.textMetrics.width = metrics.width / avgScale
+      this.textMetrics.height = this.fontSize / avgScale
 
-    // Draw background if specified
-    if (this.backgroundColor) {
-      ctx.fillStyle = `rgba(${Math.round(this.backgroundColor.r * 255)}, ${Math.round(this.backgroundColor.g * 255)}, ${Math.round(this.backgroundColor.b * 255)}, ${this.backgroundColor.a})`
-      ctx.fillRect(
-        -this.padding * 80, 
-        -this.fontSize - this.padding * 80,
-        metrics.width + 2 * this.padding * 80,
-        this.fontSize + 2 * this.padding * 80
-      )
+      // Draw background if specified
+      if (this.backgroundColor) {
+        ctx.fillStyle = `rgba(${Math.round(this.backgroundColor.r * 255)}, ${Math.round(this.backgroundColor.g * 255)}, ${Math.round(this.backgroundColor.b * 255)}, ${this.backgroundColor.a})`
+        const currentScale = CoordinateSystemUtils.getEffectiveScale2D(this)
+        const avgScale = (currentScale.x + currentScale.y) / 2
+        ctx.fillRect(
+          -this.padding * avgScale, 
+          -this.fontSize - this.padding * avgScale,
+          metrics.width + 2 * this.padding * avgScale,
+          this.fontSize + 2 * this.padding * avgScale
+        )
+      }
+
+      // Set text style
+      ctx.fillStyle = `rgba(${Math.round(this.color.r * 255)}, ${Math.round(this.color.g * 255)}, ${Math.round(this.color.b * 255)}, ${this.color.a})`
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'bottom'
+
+      // Draw text
+      ctx.fillText(textToRender, 0, 0)
     }
-
-    // Set text style
-    ctx.fillStyle = `rgba(${Math.round(this.color.r * 255)}, ${Math.round(this.color.g * 255)}, ${Math.round(this.color.b * 255)}, ${this.color.a})`
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'bottom'
-
-    // Flip for readable text
-    ctx.scale(1, -1)
-    ctx.fillText(this.renderedContent, 0, 0)
 
     ctx.restore()
   }
@@ -208,8 +319,16 @@ export class MathText implements VividObject {
   // Text manipulation methods
   setExpression(expression: string): this {
     this.mathExpression = expression
+    // Clear previous cached image to trigger re-render
+    this.cachedSvgImage = null
+    this.lastExpression = ''
+    // Process the new expression
     this.processExpression()
     return this
+  }
+
+  setText(text: string): this {
+    return this.setExpression(text)
   }
 
   getExpression(): string {
@@ -227,7 +346,7 @@ export class MathText implements VividObject {
   }
 
   // Manim-like positioning methods
-  moveTo(point: Point2D): this {
+  move_to(point: Point2D): this {
     this.transform.translate = { ...point }
     return this
   }
@@ -247,5 +366,15 @@ export class MathText implements VividObject {
   rotate(angle: number): this {
     this.transform.rotate += angle
     return this
+  }
+  
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+  
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
   }
 }

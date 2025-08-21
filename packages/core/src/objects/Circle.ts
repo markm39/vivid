@@ -1,5 +1,6 @@
-import type { VividObject, Point2D, Color, Transform2D } from '../types.js'
+import type { VividObject, Point2D, Color, Transform2D, Scale2D } from '../types.js'
 import { generateId } from '../utils.js'
+import { CoordinateSystemUtils } from '../CoordinateSystem.js'
 
 export interface CircleOptions {
   radius?: number
@@ -14,6 +15,7 @@ export class Circle implements VividObject {
   transform: Transform2D
   color: Color
   visible: boolean = true
+  coordinateSystem?: VividObject
 
   radius: number
   private fillOpacity: number
@@ -56,19 +58,15 @@ export class Circle implements VividObject {
   render(ctx: CanvasRenderingContext2D): void {
     ctx.save()
     
-    // Apply transform
-    const scale = 80 // Larger scale for visibility
-    const translateX = this.transform.translate.x * scale
-    const translateY = this.transform.translate.y * scale
-    
-    
-    ctx.translate(translateX, translateY)
-    ctx.scale(this.transform.scale.x, this.transform.scale.y)
-    ctx.rotate(this.transform.rotate)
+    // Apply world transform (includes coordinate system)
+    const worldTransform = this.getWorldTransform()
+    const scale = CoordinateSystemUtils.getEffectiveScale2D(this)
+    CoordinateSystemUtils.applyTransformToContextWithScale2D(ctx, worldTransform, scale)
 
-    // Draw circle
+    // Draw circle (use average scale for radius to maintain circular shape)
     ctx.beginPath()
-    const radius = this.radius * scale
+    const avgScale = (scale.x + scale.y) / 2
+    const radius = this.radius * avgScale
     ctx.arc(0, 0, radius, 0, Math.PI * 2)
 
     // Fill
@@ -142,5 +140,15 @@ export class Circle implements VividObject {
         return this.rotate(angle)
       }
     }
+  }
+  
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+  
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
   }
 }

@@ -1,5 +1,6 @@
-import type { VividObject, Point2D, Color, Transform2D } from '../types.js'
+import type { VividObject, Point2D, Color, Transform2D, Scale2D } from '../types.js'
 import { generateId } from '../utils.js'
+import { CoordinateSystemUtils } from '../CoordinateSystem.js'
 
 export interface TextOptions {
   text?: string
@@ -15,6 +16,7 @@ export class Text implements VividObject {
   transform: Transform2D
   color: Color
   visible: boolean = true
+  coordinateSystem?: VividObject
 
   private text: string
   private fontSize: number
@@ -59,11 +61,14 @@ export class Text implements VividObject {
   render(ctx: CanvasRenderingContext2D): void {
     ctx.save()
     
-    // Apply transform
-    const scale = 80 // Use standard coordinate scaling
-    ctx.translate(this.transform.translate.x * scale, this.transform.translate.y * scale)
-    ctx.scale(this.transform.scale.x, -this.transform.scale.y) // Flip Y to account for canvas coordinate system
-    ctx.rotate(-this.transform.rotate) // Negative to counteract the Y flip
+    // Apply world transform (includes coordinate system)
+    const worldTransform = this.getWorldTransform()
+    const scale = CoordinateSystemUtils.getEffectiveScale2D(this)
+    
+    // Apply transform manually for text (special handling for Y-axis)
+    ctx.translate(worldTransform.translate.x * scale.x, worldTransform.translate.y * scale.y)
+    ctx.scale(worldTransform.scale.x, -worldTransform.scale.y) // Flip Y to counteract canvas coordinates
+    ctx.rotate(-worldTransform.rotate) // Negative to counteract the Y flip
 
     // Set text properties
     ctx.font = `${this.fontSize}px ${this.fontFamily}`
@@ -151,6 +156,16 @@ export class Text implements VividObject {
         return this.rotate(angle)
       }
     }
+  }
+  
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+  
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
   }
 }
 

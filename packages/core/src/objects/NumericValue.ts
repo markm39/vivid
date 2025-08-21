@@ -1,10 +1,12 @@
 import type { VividObject, Point2D, Transform2D } from '../types.js'
 import { generateId } from '../utils.js'
+import { CoordinateSystemUtils } from '../CoordinateSystem.js'
 
 export class NumericValue implements VividObject {
   id: string
   transform: Transform2D
   visible: boolean = false // NumericValue is not visible by default
+  coordinateSystem?: VividObject
   
   private _value: number
   private _startValue: number
@@ -120,5 +122,15 @@ export class NumericValue implements VividObject {
 
   get color() {
     return { r: 1, g: 1, b: 1, a: 1 }
+  }
+
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
   }
 }

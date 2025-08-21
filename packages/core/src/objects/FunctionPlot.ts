@@ -1,5 +1,6 @@
-import type { VividObject, Point2D, Color, Transform2D } from '../types.js'
+import type { VividObject, Point2D, Color, Transform2D, Scale2D } from '../types.js'
 import { generateId } from '../utils.js'
+import { CoordinateSystemUtils } from '../CoordinateSystem.js'
 
 export type FunctionType = (x: number) => number
 export type ParametricFunction = (t: number) => { x: number; y: number }
@@ -23,6 +24,7 @@ export class FunctionPlot implements VividObject {
   transform: Transform2D
   color: Color
   visible: boolean = true
+  coordinateSystem?: VividObject
 
   private func?: FunctionType
   private parametric?: ParametricFunction
@@ -122,11 +124,10 @@ export class FunctionPlot implements VividObject {
 
     ctx.save()
     
-    // Apply transform
-    const scale = 80 // Scale for visibility
-    ctx.translate(this.transform.translate.x * scale, this.transform.translate.y * scale)
-    ctx.scale(this.transform.scale.x, this.transform.scale.y)
-    ctx.rotate(this.transform.rotate)
+    // Apply world transform (includes coordinate system)
+    const worldTransform = this.getWorldTransform()
+    const scale = CoordinateSystemUtils.getEffectiveScale2D(this)
+    CoordinateSystemUtils.applyTransformToContextWithScale2D(ctx, worldTransform, scale)
 
     // Set line properties
     ctx.strokeStyle = `rgba(${Math.round(this.color.r * 255)}, ${Math.round(this.color.g * 255)}, ${Math.round(this.color.b * 255)}, ${this.color.a})`
@@ -143,8 +144,8 @@ export class FunctionPlot implements VividObject {
     
     let firstPoint = true
     for (const point of this.points) {
-      const x = point.x * scale
-      const y = point.y * scale
+      const x = point.x * scale.x
+      const y = point.y * scale.y
       
       if (firstPoint) {
         ctx.moveTo(x, y)
@@ -265,6 +266,16 @@ export class FunctionPlot implements VividObject {
         return this.rotate(angle)
       }
     }
+  }
+  
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+  
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
   }
 }
 

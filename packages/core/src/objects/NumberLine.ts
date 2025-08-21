@@ -1,5 +1,6 @@
-import type { VividObject, Point2D, Color, Transform2D } from '../types.js'
+import type { VividObject, Point2D, Color, Transform2D, Scale2D } from '../types.js'
 import { generateId } from '../utils.js'
+import { CoordinateSystemUtils } from '../CoordinateSystem.js'
 
 export interface NumberLineOptions {
   xMin?: number
@@ -23,6 +24,7 @@ export class NumberLine implements VividObject {
   transform: Transform2D
   color: Color
   visible: boolean = true
+  coordinateSystem?: VividObject
 
   private xMin: number
   private xMax: number
@@ -68,9 +70,9 @@ export class NumberLine implements VividObject {
     if (typeof color === 'string') {
       const hex = color.replace('#', '')
       return {
-        r: parseInt(hex.substr(0, 2), 16) / 255,
-        g: parseInt(hex.substr(2, 2), 16) / 255,
-        b: parseInt(hex.substr(4, 2), 16) / 255,
+        r: parseInt(hex.substring(0, 2), 16) / 255,
+        g: parseInt(hex.substring(2, 4), 16) / 255,
+        b: parseInt(hex.substring(4, 6), 16) / 255,
         a: 1
       }
     }
@@ -99,17 +101,17 @@ export class NumberLine implements VividObject {
 
     ctx.save()
 
-    // Apply 2D transform
-    ctx.translate(this.transform.translate.x * 80, this.transform.translate.y * 80)
-    ctx.scale(this.transform.scale.x, this.transform.scale.y)
-    ctx.rotate(this.transform.rotate)
+    // Apply world transform (including coordinate system)
+    const worldTransform = this.getWorldTransform()
+    const scale = CoordinateSystemUtils.getEffectiveScale2D(this)
+    CoordinateSystemUtils.applyTransformToContextWithScale2D(ctx, worldTransform, scale)
 
     // Draw main line
     ctx.strokeStyle = `rgba(${Math.round(this.color.r * 255)}, ${Math.round(this.color.g * 255)}, ${Math.round(this.color.b * 255)}, ${this.color.a})`
     ctx.lineWidth = this.strokeWidth
     ctx.lineCap = 'round'
 
-    const halfLength = this.length * 80 / 2
+    const halfLength = this.length * scale.x / 2
     
     ctx.beginPath()
     ctx.moveTo(-halfLength, 0)
@@ -143,8 +145,9 @@ export class NumberLine implements VividObject {
         // Draw tick mark
         if (this.showTicks) {
           ctx.beginPath()
-          ctx.moveTo(position, -this.tickSize * 80 / 2)
-          ctx.lineTo(position, this.tickSize * 80 / 2)
+          const avgScale = (scale.x + scale.y) / 2
+          ctx.moveTo(position, -this.tickSize * avgScale / 2)
+          ctx.lineTo(position, this.tickSize * avgScale / 2)
           ctx.stroke()
         }
 
@@ -152,7 +155,8 @@ export class NumberLine implements VividObject {
         if (this.showLabels) {
           ctx.save()
           ctx.scale(1, -1) // Flip for readable text
-          ctx.fillText(value.toString(), position, this.tickSize * 80 / 2 + 5)
+          const avgScale = (scale.x + scale.y) / 2
+          ctx.fillText(value.toString(), position, this.tickSize * avgScale / 2 + 5)
           ctx.restore()
         }
       }
@@ -227,6 +231,16 @@ export class NumberLine implements VividObject {
     this.transform.rotate += angle
     return this
   }
+
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
+  }
 }
 
 export interface NumberLineMarkerOptions {
@@ -241,6 +255,7 @@ export class NumberLineMarker implements VividObject {
   transform: Transform2D
   color: Color
   visible: boolean = true
+  coordinateSystem?: VividObject
 
   private numberLine: NumberLine
   private value: number
@@ -269,9 +284,9 @@ export class NumberLineMarker implements VividObject {
     if (typeof color === 'string') {
       const hex = color.replace('#', '')
       return {
-        r: parseInt(hex.substr(0, 2), 16) / 255,
-        g: parseInt(hex.substr(2, 2), 16) / 255,
-        b: parseInt(hex.substr(4, 2), 16) / 255,
+        r: parseInt(hex.substring(0, 2), 16) / 255,
+        g: parseInt(hex.substring(2, 4), 16) / 255,
+        b: parseInt(hex.substring(4, 6), 16) / 255,
         a: 1
       }
     }
@@ -289,10 +304,10 @@ export class NumberLineMarker implements VividObject {
 
     ctx.save()
 
-    // Apply 2D transform
-    ctx.translate(this.transform.translate.x * 80, this.transform.translate.y * 80)
-    ctx.scale(this.transform.scale.x, this.transform.scale.y)
-    ctx.rotate(this.transform.rotate)
+    // Apply world transform (including coordinate system)
+    const worldTransform = this.getWorldTransform()
+    const scale = CoordinateSystemUtils.getEffectiveScale2D(this)
+    CoordinateSystemUtils.applyTransformToContextWithScale2D(ctx, worldTransform, scale)
 
     ctx.fillStyle = `rgba(${Math.round(this.color.r * 255)}, ${Math.round(this.color.g * 255)}, ${Math.round(this.color.b * 255)}, ${this.color.a})`
     ctx.strokeStyle = ctx.fillStyle
@@ -380,5 +395,15 @@ export class NumberLineMarker implements VividObject {
   rotate(angle: number): this {
     this.transform.rotate += angle
     return this
+  }
+
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
   }
 }

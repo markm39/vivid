@@ -1,5 +1,6 @@
-import type { VividObject, Point2D, Color, Transform2D } from '../types.js'
+import type { VividObject, Point2D, Color, Transform2D, Scale2D } from '../types.js'
 import { generateId } from '../utils.js'
+import { CoordinateSystemUtils } from '../CoordinateSystem.js'
 
 export interface RectangleOptions {
   width?: number
@@ -16,6 +17,7 @@ export class Rectangle implements VividObject {
   transform: Transform2D
   color: Color
   visible: boolean = true
+  coordinateSystem?: VividObject
 
   width: number
   height: number
@@ -45,9 +47,9 @@ export class Rectangle implements VividObject {
     if (typeof color === 'string') {
       const hex = color.replace('#', '')
       return {
-        r: parseInt(hex.substr(0, 2), 16) / 255,
-        g: parseInt(hex.substr(2, 2), 16) / 255,
-        b: parseInt(hex.substr(4, 2), 16) / 255,
+        r: parseInt(hex.substring(0, 2), 16) / 255,
+        g: parseInt(hex.substring(2, 4), 16) / 255,
+        b: parseInt(hex.substring(4, 6), 16) / 255,
         a: 1
       }
     }
@@ -61,20 +63,20 @@ export class Rectangle implements VividObject {
   render(ctx: CanvasRenderingContext2D): void {
     ctx.save()
     
-    // Apply transform
-    const scale = 80 // Scale for visibility
-    ctx.translate(this.transform.translate.x * scale, this.transform.translate.y * scale)
-    ctx.scale(this.transform.scale.x, this.transform.scale.y)
-    ctx.rotate(this.transform.rotate)
+    // Apply world transform (including coordinate system)
+    const worldTransform = this.getWorldTransform()
+    const scale = CoordinateSystemUtils.getEffectiveScale2D(this)
+    CoordinateSystemUtils.applyTransformToContextWithScale2D(ctx, worldTransform, scale)
 
-    const width = this.width * scale
-    const height = this.height * scale
+    const width = this.width * scale.x
+    const height = this.height * scale.y
     const x = -width / 2  // Center the rectangle
     const y = -height / 2
 
     // Draw rectangle (with optional corner radius)
     if (this.cornerRadius > 0) {
-      const radius = this.cornerRadius * scale
+      const avgScale = (scale.x + scale.y) / 2
+      const radius = this.cornerRadius * avgScale
       ctx.beginPath()
       ctx.moveTo(x + radius, y)
       ctx.lineTo(x + width - radius, y)
@@ -173,5 +175,15 @@ export class Rectangle implements VividObject {
         return this.rotate(angle)
       }
     }
+  }
+
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
   }
 }

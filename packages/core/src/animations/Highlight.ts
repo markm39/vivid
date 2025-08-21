@@ -60,13 +60,18 @@ export class Flash implements Animation {
   update(deltaTime: number): void {
     if (this.completed) return
 
-    const elapsed = (Date.now() - this.startTime) / 1000
-    const progress = Math.min(elapsed / this.duration, 1)
+    // Ensure we have original color stored
+    if (!this.originalColor && 'color' in this.target && this.target.color) {
+      this.originalColor = { ...(this.target.color as any) }
+    }
     
-    if (!('color' in this.target && this.target.color)) {
+    if (!this.originalColor || !('color' in this.target && this.target.color)) {
       this.completed = true
       return
     }
+
+    const elapsed = (Date.now() - this.startTime) / 1000
+    const progress = Math.min(elapsed / this.duration, 1)
 
     const flashProgress = (progress * this.options.flashCount!) % 1
     let intensity: number

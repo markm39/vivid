@@ -16,6 +16,11 @@ export interface Color {
   a?: number
 }
 
+export interface Scale2D {
+  x: number
+  y: number
+}
+
 export interface Transform2D {
   translate: Point2D
   scale: Point2D
@@ -50,9 +55,14 @@ export interface VividObject {
   transform: Transform2D
   color: Color
   visible: boolean
+  coordinateSystem?: VividObject  // Optional reference to coordinate system (like Axes)
   update(deltaTime: number): void
   render(ctx: CanvasRenderingContext2D): void
   getBounds(): { min: Point2D; max: Point2D }
+  
+  // Methods for coordinate system association
+  setCoordinateSystem?(axes: VividObject): this
+  getWorldTransform?(): Transform2D  // Get combined transform including coordinate system
 }
 
 export interface Animation {

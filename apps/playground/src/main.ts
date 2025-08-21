@@ -1,15 +1,10 @@
 import { 
-  Scene, Circle, Text, Rectangle, Line, 
-  Axes, Axes3D, FunctionPlot, MathFunctions, Vector3D, PolygonFromPoints, Surface3D,
-  Create, FadeIn, FadeOut, Transform, Transforms, EasingFunctions, MathSymbols,
-  NumericValue, Morph, DrawText, EraseText, Appear, Disappear, 
-  ExpandFromCenter, ShrinkToCenter, Spin, Orbit, FollowPath, Wave,
-  Flash, Emphasize, Circumscribe, AnimationGroup, Sequence, Parallel,
-  HighlightBox, UnderlineBox, MathText, Matrix, Table, NumberLine, NumberLineMarker,
-  Graph, Tree,
-  ORIGIN, UP, DOWN, LEFT, RIGHT, PI 
+  Scene, Circle, MathText, Line, 
+  Axes, Axes3D, FunctionPlot, ParametricSurface3D,
+  Create, FadeIn, FadeOut, Transform, DrawText,
+  Flash,
+  PI
 } from '@vivid/core'
-import type { Point2D, GraphNode, GraphEdge } from '@vivid/core'
 
 // Get canvas elements
 const canvas1 = document.getElementById('canvas1') as HTMLCanvasElement
@@ -21,8 +16,8 @@ if (!canvas1 || !canvas2 || !log) {
 }
 
 // Create scenes
-const scene1 = new Scene(canvas1)
-const scene2 = new Scene(canvas2)
+let scene1 = new Scene(canvas1)
+let scene2 = new Scene(canvas2)
 
 // Logging function
 function addLog(message: string) {
@@ -32,1442 +27,920 @@ function addLog(message: string) {
   log.scrollTop = log.scrollHeight
 }
 
-// Test functions
-async function testCircleCreation() {
-  addLog('Testing basic circle creation...')
+// ============ EXAMPLE 1: GRADIENT DESCENT ============
+async function gradientDescentDemo() {
+  addLog('🎯 Running Gradient Descent Visualization...')
   
-  const circle = new Circle({
-    radius: 1,
-    color: '#ff0000',  // Bright red
-    fillOpacity: 1.0,  // Fully opaque
-    strokeWidth: 4
+  // Clear and set up scene
+  scene1.stop()
+  // Remove all objects manually since clear() is private
+  
+  // Create coordinate system - shifted down to center the parabola better
+  const axes = new Axes({
+    xMin: -3, xMax: 3,
+    yMin: -1, yMax: 3,  // Shifted down by 1 unit to center the action
+    showGrid: true
   })
   
-  addLog(`Circle created: radius=${circle.radius}, visible=${circle.visible}`)
-  addLog(`Circle position: x=${circle.transform.translate.x}, y=${circle.transform.translate.y}`)
-  
-  scene1.add(circle)
-  addLog('Circle added to scene')
-  
-  // Test: Skip animation and just try to render the circle directly
-  circle.visible = true
-  addLog('Circle set to visible, forcing render...')
-  
-  // Force start the render loop without animation
-  scene1.resume()
-  
-  addLog('Circle should now be visible!')
-  
-  addLog('Circle animation completed!')
-}
-
-async function testMultipleObjects() {
-  addLog('Testing multiple objects...')
-  
-  const circles = [
-    new Circle({ radius: 0.8, color: '#ef4444' }).move_to({x: -2, y: 1}),
-    new Circle({ radius: 0.8, color: '#10b981' }).move_to({x: 0, y: 1}),
-    new Circle({ radius: 0.8, color: '#f59e0b' }).move_to({x: 2, y: 1}),
-    new Circle({ radius: 0.8, color: '#8b5cf6' }).move_to({x: -1, y: -1}),
-    new Circle({ radius: 0.8, color: '#06b6d4' }).move_to({x: 1, y: -1})
-  ]
-  
-  scene2.add(...circles)
-  
-  // Create all circles with slight delays
-  for (let i = 0; i < circles.length; i++) {
-    setTimeout(() => {
-      scene2.play(new Create(circles[i]))
-    }, i * 200)
-  }
-  
-  addLog(`${circles.length} circles created with staggered timing!`)
-}
-
-async function testAnimations() {
-  addLog('Testing advanced animations...')
-  
-  // Create a circle that will move around
-  const movingCircle = new Circle({
-    radius: 0.5,
-    color: '#ec4899'
-  })
-  
-  scene1.add(movingCircle)
-  
-  // Create the circle first
-  await scene1.play(new Create(movingCircle))
-  
-  // Then move it around (for now, just change position directly)
-  movingCircle.move_to({x: -2, y: 0})
-  await scene1.wait(0.5)
-  
-  movingCircle.move_to({x: 2, y: 0})
-  await scene1.wait(0.5)
-  
-  movingCircle.move_to({x: 0, y: 2})
-  await scene1.wait(0.5)
-  
-  movingCircle.move_to({x: 0, y: -2})
-  await scene1.wait(0.5)
-  
-  movingCircle.move_to(ORIGIN)
-  
-  // Test fade out
-  await scene1.play(new FadeOut(movingCircle))
-  
-  addLog('Animation sequence completed!')
-}
-
-async function testTextAndShapes() {
-  addLog('Testing text and geometric shapes...')
-  
-  // Clear scene2 first
-  scene2.stop()
-  
-  // Create mathematical text with Unicode symbols
-  const title = new Text(`Mathematical Visualization`, {
-    fontSize: 32,
-    color: '#3b82f6'
-  }).move_to({x: 0, y: 2.5})
-  
-  const formula = new Text(`E = mc${MathSymbols.sup2}`, {
-    fontSize: 24,
-    color: '#10b981'
-  }).move_to({x: 0, y: 1.5})
-  
-  const greekText = new Text(`${MathSymbols.pi} ${MathSymbols.approx} 3.14159...`, {
-    fontSize: 20,
-    color: '#f59e0b'
-  }).move_to({x: 0, y: 0.5})
-  
-  // Create geometric shapes
-  const rect = new Rectangle({
-    width: 2,
-    height: 1,
-    color: '#8b5cf6',
-    fillOpacity: 0.6
-  }).move_to({x: -1.5, y: -0.5})
-  
-  const line = new Line(
-    {x: -0.5, y: -1},
-    {x: 0.5, y: -1.5},
+  // Objective function: f(x) = x² + 0.5x + 1
+  const objectiveFunc = new FunctionPlot(
+    (x: number) => x * x + 0.5 * x + 1,
     {
-      color: '#ef4444',
+      xMin: -3, xMax: 3,
+      color: { r: 0.3, g: 0.7, b: 1, a: 1 },
       strokeWidth: 3
     }
   )
   
-  const circle = new Circle({
-    radius: 0.4,
-    color: '#06b6d4'
-  }).move_to({x: 1.5, y: -0.5})
+  // Title using MathText with proper LaTeX for better formula rendering
+  const title = new MathText('\\text{Gradient Descent: } f(x) = x^2 + 0.5x + 1')
+  title.move_to({ x: 0, y: 2.7 })  // Adjusted for new coordinate system
+  title.setFontSize(20)
   
-  // Add all objects to scene
-  scene2.add(title, formula, greekText, rect, line, circle)
+  // Move the entire coordinate system down on the canvas
+  axes.move_to({ x: 0, y: -1 })
   
-  // Animate them in sequence
-  await scene2.play(new FadeIn(title))
-  await scene2.wait(0.3)
+  // Associate the function plot with the axes so it moves with them
+  objectiveFunc.setCoordinateSystem(axes)
   
-  await scene2.play(new FadeIn(formula))
-  await scene2.wait(0.3)
-  
-  await scene2.play(new FadeIn(greekText))
-  await scene2.wait(0.3)
-  
-  await scene2.play(new Create(rect), new Create(line), new Create(circle))
-  
-  addLog('Text and shapes demo completed!')
-}
-
-async function testFadeAnimations() {
-  addLog('Testing fade animations...')
-  
-  const shapes = [
-    new Circle({ radius: 0.6, color: '#ef4444' }).move_to({x: -2, y: 0}),
-    new Rectangle({ width: 1.2, height: 1.2, color: '#10b981' }).move_to({x: 0, y: 0}),
-    new Circle({ radius: 0.6, color: '#3b82f6' }).move_to({x: 2, y: 0})
-  ]
-  
-  scene1.add(...shapes)
-  
-  // Fade in all shapes
-  await scene1.play(...shapes.map(shape => new FadeIn(shape, { duration: 1.5 })))
-  await scene1.wait(1)
-  
-  // Fade out one by one
-  for (const shape of shapes) {
-    await scene1.play(new FadeOut(shape, { duration: 0.8 }))
-    await scene1.wait(0.2)
-  }
-  
-  addLog('Fade animations completed!')
-}
-
-async function testAxesAndPlots() {
-  addLog('Testing coordinate axes and function plots...')
-  
-  // Clear scene1 first
-  scene1.stop()
-  
-  // Create coordinate axes
-  const axes = new Axes({
-    xMin: -4, xMax: 4,
-    yMin: -3, yMax: 3,
-    showGrid: true,
-    showLabels: true
-  })
+  // Associate the title with the axes as well
+  title.setCoordinateSystem(axes)
   
   scene1.add(axes)
-  await scene1.play(new Create(axes))
-  await scene1.wait(0.5)
-  
-  // Plot some mathematical functions
-  const quadratic = new FunctionPlot(MathFunctions.quadratic(0.5, 0, -2), {
-    xMin: -4, xMax: 4,
-    color: '#ef4444',
-    strokeWidth: 3
-  })
-  
-  const sine = new FunctionPlot(MathFunctions.sin(1.5, 1), {
-    xMin: -4, xMax: 4,
-    color: '#10b981',
-    strokeWidth: 3
-  })
-  
-  const exponential = new FunctionPlot(MathFunctions.exp(Math.E), {
-    xMin: -2, xMax: 2,
-    color: '#8b5cf6',
-    strokeWidth: 3
-  })
-  
-  scene1.add(quadratic, sine, exponential)
-  
-  // Animate function plots appearing
-  await scene1.play(new Create(quadratic))
-  await scene1.wait(0.3)
-  await scene1.play(new Create(sine))
-  await scene1.wait(0.3)
-  await scene1.play(new Create(exponential))
-  
-  // Add function labels
-  const labels = [
-    new Text('y = 0.5x² - 2', { fontSize: 16, color: '#ef4444' }).move_to({ x: -2, y: 2.5 }),
-    new Text('y = 1.5sin(x)', { fontSize: 16, color: '#10b981' }).move_to({ x: 0, y: 2.5 }),
-    new Text('y = eˣ', { fontSize: 16, color: '#8b5cf6' }).move_to({ x: 2, y: 2.5 })
-  ]
-  
-  scene1.add(...labels)
-  await scene1.play(...labels.map(label => new FadeIn(label)))
-  
-  addLog('Mathematical function plots completed!')
-}
-
-async function test3DVisualization() {
-  addLog('Testing 3D coordinate system and vectors...')
-  
-  // Clear scene2 first
-  scene2.stop()
-  
-  // Create 3D axes
-  const axes3d = new Axes3D({
-    xMin: -2, xMax: 2,
-    yMin: -2, yMax: 2,
-    zMin: -2, zMax: 2,
-    showGrid: true,
-    showLabels: true
-  })
-  
-  scene2.add(axes3d)
-  await scene2.play(new Create(axes3d))
-  await scene2.wait(0.5)
-  
-  // Create some 3D vectors
-  const vectors = [
-    new Vector3D({ x: 0, y: 0, z: 0 }, { x: 1.5, y: 1, z: 0.8 }, {
-      color: '#ef4444',
-      showComponents: true,
-      strokeWidth: 4
-    }),
-    new Vector3D({ x: 0, y: 0, z: 0 }, { x: -1, y: 1.5, z: -0.5 }, {
-      color: '#10b981',
-      showComponents: true,
-      strokeWidth: 4
-    }),
-    new Vector3D({ x: 0, y: 0, z: 0 }, { x: 0.5, y: -1, z: 1.8 }, {
-      color: '#3b82f6',
-      showComponents: true,
-      strokeWidth: 4
-    })
-  ]
-  
-  // 3D projection is now fixed orthographic, no camera positioning needed
-  
-  scene2.add(...vectors)
-  
-  // Animate vectors appearing
-  for (const vector of vectors) {
-    await scene2.play(new Create(vector))
-    await scene2.wait(0.4)
-  }
-  
-  addLog('3D visualization completed!')
-}
-
-async function testCustomShapes() {
-  addLog('Testing custom shapes from coordinate arrays...')
-  
-  // Clear scene1 first
-  scene1.stop()
-  
-  // Create simple axes for reference
-  const axes = new Axes({
-    xMin: -3, xMax: 3,
-    yMin: -3, yMax: 3,
-    showGrid: true,
-    gridOpacity: 0.2
-  })
-  scene1.add(axes)
-  await scene1.play(new FadeIn(axes))
-  
-  // Create various custom shapes
-  
-  // 1. Regular pentagon
-  const pentagon = PolygonFromPoints.regularPolygon(5, 1, { x: -2, y: 1.5 })
-  pentagon.color = { r: 1, g: 0.4, b: 0.4, a: 1 }
-  
-  // 2. Star shape
-  const star = PolygonFromPoints.star(0.8, 0.3, 6, { x: 0, y: 1.5 })
-  star.color = { r: 1, g: 0.8, b: 0.2, a: 1 }
-  
-  // 3. Custom data plot (sine wave as polygon)
-  const dataPoints = PolygonFromPoints.fromFunction(
-    (x: number) => Math.sin(x * 2) * 0.8, 
-    -2, 2, 50
-  )
-  dataPoints.move_to({ x: 2, y: -0.5 })
-  dataPoints.color = { r: 0.2, g: 0.8, b: 0.2, a: 1 }
-  
-  // 4. Heart shape (parametric)
-  const heartPoints: any[] = []
-  for (let t = 0; t <= 2 * PI; t += 0.1) {
-    const x = 16 * Math.pow(Math.sin(t), 3)
-    const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t)
-    heartPoints.push({ x: x * 0.03, y: y * 0.03 })
-  }
-  const heart = new PolygonFromPoints(heartPoints, {
-    color: '#ec4899',
-    fillOpacity: 0.6,
-    closed: true
-  })
-  heart.move_to({ x: -2, y: -1.5 })
-  
-  // 5. Spiral shape
-  const spiralPoints: any[] = []
-  for (let t = 0; t <= 4 * PI; t += 0.2) {
-    const r = 0.3 + t * 0.05
-    spiralPoints.push({ 
-      x: r * Math.cos(t), 
-      y: r * Math.sin(t) 
-    })
-  }
-  const spiral = new PolygonFromPoints(spiralPoints, {
-    color: '#8b5cf6',
-    closed: false,
-    strokeWidth: 3,
-    smooth: true
-  })
-  spiral.move_to({ x: 1, y: -1.5 })
-  
-  const shapes = [pentagon, star, dataPoints, heart, spiral]
-  scene1.add(...shapes)
-  
-  // Animate shapes appearing one by one
-  for (const shape of shapes) {
-    await scene1.play(new Create(shape))
-    await scene1.wait(0.4)
-  }
-  
-  // Add labels
-  const shapeLabels = [
-    new Text('Pentagon', { fontSize: 12, color: '#ffffff' }).move_to({ x: -2, y: 0.8 }),
-    new Text('Star', { fontSize: 12, color: '#ffffff' }).move_to({ x: 0, y: 0.8 }),
-    new Text('Sine Plot', { fontSize: 12, color: '#ffffff' }).move_to({ x: 2, y: -1.2 }),
-    new Text('Heart', { fontSize: 12, color: '#ffffff' }).move_to({ x: -2, y: -2.2 }),
-    new Text('Spiral', { fontSize: 12, color: '#ffffff' }).move_to({ x: 1, y: -2.2 })
-  ]
-  
-  scene1.add(...shapeLabels)
-  await scene1.play(...shapeLabels.map(label => new FadeIn(label)))
-  
-  addLog('Custom shapes demonstration completed!')
-}
-
-async function testParametricCurves() {
-  addLog('Testing parametric curves and advanced plots...')
-  
-  // Clear scene2 first
-  scene2.stop()
-  
-  // Create axes
-  const axes = new Axes({
-    xMin: -3, xMax: 3,
-    yMin: -3, yMax: 3,
-    showGrid: true,
-    gridOpacity: 0.3
-  })
-  scene2.add(axes)
-  await scene2.play(new FadeIn(axes))
-  
-  // Create parametric curves using FunctionPlot
-  const circle = new FunctionPlot(MathFunctions.circle(1.5), {
-    parametric: MathFunctions.circle(1.5),
-    tMin: 0, tMax: 2 * PI,
-    color: '#ef4444',
-    strokeWidth: 3
-  })
-  
-  const ellipse = new FunctionPlot(MathFunctions.ellipse(2, 1), {
-    parametric: MathFunctions.ellipse(2, 1),
-    tMin: 0, tMax: 2 * PI,
-    color: '#10b981',
-    strokeWidth: 3
-  })
-  ellipse.move_to({ x: 0, y: -1 })
-  
-  const lissajous = new FunctionPlot(MathFunctions.lissajous(1.2, 1.2, 3, 2), {
-    parametric: MathFunctions.lissajous(1.2, 1.2, 3, 2),
-    tMin: 0, tMax: 2 * PI,
-    color: '#8b5cf6',
-    strokeWidth: 3
-  })
-  lissajous.move_to({ x: 0, y: 1 })
-  
-  const curves = [circle, ellipse, lissajous]
-  scene2.add(...curves)
-  
-  // Animate curves appearing
-  for (const curve of curves) {
-    await scene2.play(new Create(curve))
-    await scene2.wait(0.5)
-  }
-  
-  // Add curve labels
-  const curveLabels = [
-    new Text('Circle: r = 1.5', { fontSize: 14, color: '#ef4444' }).move_to({ x: -2.2, y: 2.5 }),
-    new Text('Ellipse: a=2, b=1', { fontSize: 14, color: '#10b981' }).move_to({ x: 0, y: 2.5 }),
-    new Text('Lissajous: 3:2', { fontSize: 14, color: '#8b5cf6' }).move_to({ x: 2, y: 2.5 })
-  ]
-  
-  scene2.add(...curveLabels)
-  await scene2.play(...curveLabels.map(label => new FadeIn(label)))
-  
-  addLog('Parametric curves completed!')
-}
-
-async function testMorphingAnimations() {
-  addLog('Testing morphing and transform animations...')
-  
-  // Clear scene1 first
-  scene1.stop()
-  
-  // Create simple axes for reference
-  const axes = new Axes({
-    xMin: -3, xMax: 3,
-    yMin: -3, yMax: 3,
-    showGrid: true,
-    gridOpacity: 0.2
-  })
-  scene1.add(axes)
-  await scene1.play(new FadeIn(axes))
-  
-  // 1. Color morphing - create a circle that changes colors
-  const colorCircle = new Circle({
-    radius: 0.8,
-    color: '#ef4444' // Start red
-  }).move_to({ x: -2, y: 1.5 })
-  
-  scene1.add(colorCircle)
-  await scene1.play(new Create(colorCircle))
-  await scene1.wait(0.5)
-  
-  // Morph colors: red → green → blue → red
-  await scene1.play(new Transform(colorCircle, { 
-    color: { r: 0.1, g: 0.8, b: 0.1, a: 1 } // Green
-  }, { duration: 1000, transformProperties: { color: true, position: false, scale: false, rotation: false, opacity: false, points: false } }))
-  
-  await scene1.play(new Transform(colorCircle, { 
-    color: { r: 0.2, g: 0.4, b: 1, a: 1 } // Blue
-  }, { duration: 1000, transformProperties: { color: true, position: false, scale: false, rotation: false, opacity: false, points: false } }))
-  
-  await scene1.play(new Transform(colorCircle, { 
-    color: { r: 1, g: 0.4, b: 0.4, a: 1 } // Back to red
-  }, { duration: 1000, transformProperties: { color: true, position: false, scale: false, rotation: false, opacity: false, points: false } }))
-  
-  // 2. Scale and position morphing
-  const morphCircle = new Circle({
-    radius: 0.5,
-    color: '#8b5cf6'
-  }).move_to({ x: 0, y: 1.5 })
-  
-  scene1.add(morphCircle)
-  await scene1.play(new Create(morphCircle))
-  await scene1.wait(0.3)
-  
-  // Use helper functions from Transforms
-  await scene1.play(Transforms.scaleTo(morphCircle, 2, { 
-    duration: 1500, 
-    easing: EasingFunctions.easeOutBounce 
-  }))
-  
-  await scene1.play(Transforms.moveTo(morphCircle, { x: 2, y: 1.5 }, {
-    duration: 1000,
-    easing: EasingFunctions.easeInOutCubic
-  }))
-  
-  await scene1.play(Transforms.scaleTo(morphCircle, 0.5, { 
-    duration: 800, 
-    easing: EasingFunctions.easeInOutQuad 
-  }))
-  
-  // 3. Shape morphing - triangle to square
-  const triangle = PolygonFromPoints.regularPolygon(3, 1, { x: -2, y: -1 })
-  triangle.color = { r: 1, g: 0.6, b: 0.2, a: 1 }
-  
-  scene1.add(triangle)
-  await scene1.play(new Create(triangle))
-  await scene1.wait(0.5)
-  
-  // Morph triangle into square
-  const squarePoints = PolygonFromPoints.regularPolygon(4, 1, { x: 0, y: 0 }).points
-  await scene1.play(Transforms.morphTo(triangle, squarePoints, {
-    duration: 2000,
-    easing: EasingFunctions.easeInOutCubic
-  }))
-  
-  await scene1.wait(0.5)
-  
-  // Morph square into pentagon
-  const pentagonPoints = PolygonFromPoints.regularPolygon(5, 1, { x: 0, y: 0 }).points
-  await scene1.play(Transforms.morphTo(triangle, pentagonPoints, {
-    duration: 2000,
-    easing: EasingFunctions.easeInOutCubic
-  }))
-  
-  // 4. Complex multi-property transform
-  const complexShape = new Rectangle({
-    width: 1,
-    height: 1,
-    color: '#10b981'
-  }).move_to({ x: 2, y: -1 })
-  
-  scene1.add(complexShape)
-  await scene1.play(new Create(complexShape))
-  await scene1.wait(0.3)
-  
-  // Transform everything at once: position, scale, rotation, and color
-  await scene1.play(new Transform(complexShape, {
-    transform: {
-      translate: { x: 0, y: -1 },
-      scale: { x: 1.5, y: 0.5 },
-      rotate: Math.PI / 4 // 45 degrees
-    },
-    color: { r: 0.9, g: 0.3, b: 0.9, a: 1 } // Purple
-  }, {
-    duration: 2500,
-    easing: EasingFunctions.easeInOutElastic
-  }))
-  
-  // Add labels
-  const morphLabels = [
-    new Text('Color Morph', { fontSize: 12, color: '#ffffff' }).move_to({ x: -2, y: 0.8 }),
-    new Text('Scale & Move', { fontSize: 12, color: '#ffffff' }).move_to({ x: 2, y: 0.8 }),
-    new Text('Shape Morph', { fontSize: 12, color: '#ffffff' }).move_to({ x: -2, y: -2.2 }),
-    new Text('Complex Transform', { fontSize: 12, color: '#ffffff' }).move_to({ x: 0, y: -2.2 })
-  ]
-  
-  scene1.add(...morphLabels)
-  await scene1.play(...morphLabels.map(label => new FadeIn(label)))
-  
-  addLog('Morphing animations completed!')
-}
-
-async function testCollatzConjecture() {
-  addLog('Visualizing Collatz Conjecture sequences...')
-  
-  // Clear scene1 first
-  scene1.stop()
-  
-  // Create axes for the Collatz visualization
-  const axes = new Axes({
-    xMin: 0, xMax: 30,
-    yMin: 0, yMax: 50,
-    showGrid: true,
-    gridOpacity: 0.3,
-    showLabels: true
-  })
-  
-  scene1.add(axes)
-  await scene1.play(new Create(axes))
-  
-  // Title
-  const title = new Text('Collatz Conjecture Sequences', {
-    fontSize: 16,
-    color: '#3b82f6'
-  }).move_to({ x: 0, y: 1.8 })
-  
+  scene1.add(objectiveFunc)
   scene1.add(title)
+  
+  await scene1.play(new Create(axes, { duration: 1 }))
+  await scene1.play(new Create(objectiveFunc, { duration: 1.5 }))
   await scene1.play(new FadeIn(title))
   
-  // Function to generate Collatz sequence
-  function generateCollatzSequence(n: number): Point2D[] {
-    const sequence: Point2D[] = []
-    let current = n
-    let step = 0
-    
-    sequence.push({ x: step, y: current })
-    
-    while (current !== 1 && step < 25) {
-      step++
-      if (current % 2 === 0) {
-        current = current / 2
-      } else {
-        current = 3 * current + 1
-      }
-      sequence.push({ x: step, y: Math.min(current, 50) }) // Cap at 50 for visibility
-    }
-    
-    return sequence
-  }
-  
-  // Visualize several starting numbers with smaller, more interesting sequences
-  const startingNumbers = [3, 5, 7, 9, 11]
-  const colors = ['#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899']
-  
-  for (let i = 0; i < startingNumbers.length; i++) {
-    const n = startingNumbers[i]
-    const points = generateCollatzSequence(n)
-    
-    // Create the sequence as connected line segments
-    const sequencePlot = new PolygonFromPoints(points, {
-      color: colors[i],
-      strokeWidth: 2,
-      closed: false,
-      fillOpacity: 0
-    })
-    
-    scene1.add(sequencePlot)
-    await scene1.play(new Create(sequencePlot))
-    
-    // Add label for starting number
-    const label = new Text(`n=${n}`, {
-      fontSize: 12,
-      color: colors[i]
-    }).move_to({ x: -2.5 + i * 0.8, y: -2.5 })
-    
-    scene1.add(label)
-    await scene1.play(new FadeIn(label))
-    
-    await scene1.wait(0.3)
-  }
-  
-  // Add explanation
-  const explanation = new Text('All sequences eventually reach 1', {
-    fontSize: 14,
-    color: '#ffffff'
-  }).move_to({ x: 0, y: -2.8 })
-  
-  scene1.add(explanation)
-  await scene1.play(new FadeIn(explanation))
-  
-  addLog('Collatz conjecture visualization completed!')
-}
-
-async function test3DGradientDescent() {
-  addLog('Visualizing 3D Gradient Descent...')
-  
-  // Clear scene2 first
-  scene2.stop()
-  
-  // Create 3D axes with better range
-  const axes3d = new Axes3D({
-    xMin: -2, xMax: 2,
-    yMin: -2, yMax: 2,
-    zMin: 0, zMax: 4,
-    showGrid: false, // Turn off grid for cleaner look
-    showLabels: true
-  })
-  
-  scene2.add(axes3d)
-  await scene2.play(new Create(axes3d))
-  
-  // Title
-  const title = new Text('3D Gradient Descent: f(x,y) = x² + y²', {
-    fontSize: 16,
-    color: '#3b82f6'
-  }).move_to({ x: 0, y: 2.2 })
-  
-  scene2.add(title)
-  await scene2.play(new FadeIn(title))
-  
-  // Simple paraboloid function: f(x,y) = x² + y²
-  const objectiveFunction = (x: number, y: number) => x*x + y*y
-  
-  // Gradient: ∇f = [2x, 2y]
-  const gradient = (x: number, y: number) => ({
-    x: 2*x,
-    y: 2*y
-  })
-  
-  // Create surface mesh points to show the function
-  const surfaceVectors: Vector3D[] = []
-  for (let x = -1.5; x <= 1.5; x += 0.5) {
-    for (let y = -1.5; y <= 1.5; y += 0.5) {
-      const z = objectiveFunction(x, y)
-      if (z <= 3) { // Only reasonable heights
-        const surfacePoint = new Vector3D(
-          { x: 0, y: 0, z: 0 },
-          { x, y, z },
-          {
-            color: '#94a3b8',
-            strokeWidth: 1,
-            arrowSize: 0.05
-          }
-        )
-        surfaceVectors.push(surfacePoint)
-        scene2.add(surfacePoint)
-      }
-    }
-  }
-  
-  // Show surface points quickly
-  await scene2.play(...surfaceVectors.map(v => new Create(v)))
-  await scene2.wait(0.8)
-  
-  // Gradient descent path
-  let x = 1.4, y = 1.2 // Starting point
+  // Gradient descent parameters
+  let x = 2.5 // Starting point
   const learningRate = 0.3
-  const pathPoints: { x: number, y: number, z: number }[] = []
+  const steps = 8
   
-  // Generate descent path
-  for (let step = 0; step < 6; step++) {
-    const z = objectiveFunction(x, y)
-    pathPoints.push({ x, y, z })
-    
-    const grad = gradient(x, y)
-    x = x - learningRate * grad.x
-    y = y - learningRate * grad.y
-    
-    // Stop if we're close to minimum
-    if (Math.abs(x) < 0.1 && Math.abs(y) < 0.1) break
-  }
+  // Create moving point and associate it with the coordinate system
+  const point = new Circle({
+    radius: 0.15,
+    color: { r: 1, g: 0.2, b: 0.2, a: 1 }
+  })
+  point.setCoordinateSystem(axes)
   
-  // Draw the descent path as connected 3D vectors
-  for (let i = 0; i < pathPoints.length; i++) {
-    const point = pathPoints[i]
+  // Current value display using MathText for better rendering
+  const valueDisplay = new MathText(`x = ${x.toFixed(2)}, f(x) = ${(x*x + 0.5*x + 1).toFixed(2)}`)
+  valueDisplay.move_to({ x: 0, y: -0.7 })  // Adjusted for new coordinate system
+  valueDisplay.setCoordinateSystem(axes)
+  valueDisplay.setFontSize(16)
+  
+  scene1.add(point)
+  scene1.add(valueDisplay)
+  
+  // Start gradient descent
+  for (let step = 0; step < steps; step++) {
+    const y = x * x + 0.5 * x + 1
+    point.move_to({ x, y })
+    valueDisplay.setText(`\\text{Step } ${step + 1}\\text{: } x = ${x.toFixed(2)}, f(x) = ${y.toFixed(2)}`)
     
-    // Point on the surface
-    const pathPoint = new Vector3D(
-      { x: 0, y: 0, z: 0 },
-      { x: point.x, y: point.y, z: point.z },
+    if (step === 0) {
+      await scene1.play(new Create(point))
+      await scene1.play(new FadeIn(valueDisplay))
+    }
+    
+    // Show gradient arrow
+    const gradient = 2 * x + 0.5 // df/dx = 2x + 0.5
+    const gradientArrow = new Line(
+      { x, y },
+      { x: x - gradient * 0.3, y },
       {
-        color: i === 0 ? '#ef4444' : i === pathPoints.length - 1 ? '#22c55e' : '#f59e0b',
-        strokeWidth: 6,
-        arrowSize: 0.15
+        color: { r: 1, g: 0.5, b: 0, a: 1 },
+        strokeWidth: 4
       }
     )
+    gradientArrow.setCoordinateSystem(axes)
     
-    scene2.add(pathPoint)
-    await scene2.play(new Create(pathPoint))
+    scene1.add(gradientArrow)
+    await scene1.play(new Create(gradientArrow, { duration: 0.5 }))
     
-    // Show gradient direction at this point (every other step)
-    if (i < pathPoints.length - 1 && i % 2 === 0) {
-      const grad = gradient(point.x, point.y)
-      const gradLength = Math.sqrt(grad.x * grad.x + grad.y * grad.y)
-      
-      if (gradLength > 0.1) {
-        const gradientVector = new Vector3D(
-          { x: point.x, y: point.y, z: point.z },
-          { 
-            x: point.x - (grad.x / gradLength) * 0.4, 
-            y: point.y - (grad.y / gradLength) * 0.4, 
-            z: point.z 
-          },
-          {
-            color: '#8b5cf6',
-            strokeWidth: 3,
-            arrowSize: 0.1
-          }
-        )
-        
-        scene2.add(gradientVector)
-        await scene2.play(new Create(gradientVector))
+    // Update x using gradient descent
+    const newX = x - learningRate * gradient
+    const newY = newX * newX + 0.5 * newX + 1
+    
+    // Move point to new position
+    await scene1.play(new Transform(point, {
+      transform: { 
+        translate: { x: newX, y: newY },
+        scale: { x: 1, y: 1 },
+        rotate: 0
       }
+    }, { duration: 0.8 }))
+    
+    // Remove gradient arrow
+    await scene1.play(new FadeOut(gradientArrow, { duration: 0.3 }))
+    scene1.remove(gradientArrow)
+    
+    x = newX
+    
+    // Check for convergence
+    if (Math.abs(gradient) < 0.1) {
+      const convergedText = new MathText('\\text{✓ Converged!}')
+      convergedText.move_to({ x: 1, y: -0.7 })  // Adjusted for new coordinate system
+      convergedText.setCoordinateSystem(axes)
+      scene1.add(convergedText)
+      await scene1.play(new FadeIn(convergedText))
+      break
     }
     
-    await scene2.wait(0.8)
+    await new Promise(resolve => setTimeout(resolve, 800))
   }
   
-  // Add labels
-  const labels = [
-    new Text('Red: Start', { fontSize: 12, color: '#ef4444' }).move_to({ x: -2.2, y: -2.2 }),
-    new Text('Purple: ∇f', { fontSize: 12, color: '#8b5cf6' }).move_to({ x: 0, y: -2.2 }),
-    new Text('Green: End', { fontSize: 12, color: '#22c55e' }).move_to({ x: 2.2, y: -2.2 }),
-    new Text(`Converged in ${pathPoints.length} steps`, { fontSize: 12, color: '#ffffff' }).move_to({ x: 0, y: -2.6 })
-  ]
+  // Final flash on minimum
+  await scene1.play(new Flash(point))
   
-  scene2.add(...labels)
-  await scene2.play(...labels.map(label => new FadeIn(label)))
-  
-  addLog('3D Gradient descent visualization completed!')
+  addLog('✅ Gradient Descent demo completed!')
 }
 
-function clearAll() {
-  // Stop both scenes
-  scene1.stop()
-  scene2.stop()
-  
-  // Clear objects (we'll need to implement this)
-  // For now, just refresh the page
-  addLog('Clearing all animations...')
-  setTimeout(() => {
-    location.reload()
-  }, 500)
-}
-
-function toggleCameraLock() {
-  // Toggle camera lock for both scenes
-  scene1.toggleVerticalLock()
-  scene2.toggleVerticalLock()
-  
-  const isLocked = scene1.isVerticalRotationLocked()
-  const button = document.getElementById('toggle-camera-lock')
-  
-  if (button) {
-    button.textContent = isLocked ? '🔒 Locked (Horizontal Only)' : '🔓 Unlocked (Free Rotation)'
-  }
-  
-  addLog(`Camera rotation ${isLocked ? 'locked to horizontal' : 'unlocked (free rotation)'}`)
-}
-
-// Event listeners
-document.getElementById('test-circle')?.addEventListener('click', testCircleCreation)
-document.getElementById('test-multiple')?.addEventListener('click', testMultipleObjects)
-document.getElementById('test-animation')?.addEventListener('click', testAnimations)
-document.getElementById('test-text-shapes')?.addEventListener('click', testTextAndShapes)
-document.getElementById('test-fade')?.addEventListener('click', testFadeAnimations)
-document.getElementById('test-axes-plots')?.addEventListener('click', testAxesAndPlots)
-document.getElementById('test-3d')?.addEventListener('click', test3DVisualization)
-document.getElementById('test-custom-shapes')?.addEventListener('click', testCustomShapes)
-document.getElementById('test-parametric')?.addEventListener('click', testParametricCurves)
-document.getElementById('test-morphing')?.addEventListener('click', testMorphingAnimations)
-document.getElementById('test-collatz')?.addEventListener('click', testCollatzConjecture)
-document.getElementById('test-gradient')?.addEventListener('click', test3DGradientDescent)
-document.getElementById('test-simple-collatz')?.addEventListener('click', testSimpleCollatz)
-document.getElementById('test-simple-3d')?.addEventListener('click', testSimple3DSurface)
-document.getElementById('toggle-camera-lock')?.addEventListener('click', toggleCameraLock)
-document.getElementById('clear')?.addEventListener('click', clearAll)
-
-// Initial setup
-addLog('Vivid playground initialized')
-addLog('Canvas 1: Ready for basic tests')
-addLog('Canvas 2: Ready for multiple object tests')
-
-async function testSimple3DSurface() {
-  addLog('Testing simple 3D surface plotting...')
+// ============ EXAMPLE 2: 3D TORUS WITH ROTATION ============
+async function torusDemo() {
+  addLog('🌪️ Running 3D Torus Animation...')
   
   // Clear scene2
   scene2.stop()
+  // Remove all objects manually since clear() is private
   
-  // Create 3D axes
-  const axes = new Axes3D({
-    xMin: -2, xMax: 2,
-    yMin: -2, yMax: 2,
-    zMin: 0, zMax: 4,
-    showGrid: false,
-    showLabels: true
-  }).move_to({ x: 0, y: -1.5 })
-  
-  scene2.add(axes)
-  await scene2.play(new Create(axes))
-  
-  // Title
-  const title = new Text('3D Surface: f(x,y) = x² + y²', {
-    fontSize: 16,
-    color: '#3b82f6'
-  }).move_to({ x: 0, y: 2 })
-  
-  scene2.add(title)
-  await scene2.play(new FadeIn(title))
-  
-  // Create 3D surface
-  const surface = new Surface3D(
-    (x: number, y: number) => x*x + y*y,  // Simple paraboloid
-    {
-      xMin: -1.5,
-      xMax: 1.5,
-      yMin: -1.5,
-      yMax: 1.5,
-      resolution: 15,
-      color: '#10b981',
-      wireframe: true,
-      strokeWidth: 1
-    }
-  ).move_to({ x: 0, y: -1.5 })
-  
-  scene2.add(surface)
-  await scene2.play(new Create(surface))
-  
-  // Gradient descent on the surface
-  await scene2.wait(1)
-  
-  // Gradient function for f(x,y) = x² + y²
-  const gradient = (x: number, y: number) => ({
-    x: 2 * x,
-    y: 2 * y
+  // Create 3D coordinate system
+  const axes3d = new Axes3D({
+    xMin: -3, xMax: 3,
+    yMin: -3, yMax: 3,
+    zMin: -2, zMax: 2,
+    showGrid: false
   })
   
-  // Starting point
-  let x = 1.2
-  let y = 0.8
-  const learningRate = 0.2
-  const steps = 8
+  // Title
+  const title = new MathText('\\text{3D Parametric Torus}')
+  title.move_to({ x: 0, y: 2.8 })
+  title.setFontSize(24)
   
-  // Track the path points
-  let gradientVectors: Vector3D[] = []
-
-  // Animate gradient descent
-  for (let step = 0; step < steps; step++) {
-    const currentZ = x*x + y*y
-    
-    // Show gradient vector at current position
-    const grad = gradient(x, y)
-    const gradLength = Math.sqrt(grad.x * grad.x + grad.y * grad.y)
-    
-    if (gradLength > 0.01) {
-      // Gradient vector pointing downward (negative gradient)
-      const gradientVector = new Vector3D(
-        { x: x, y: y, z: currentZ },
-        { 
-          x: x - grad.x * 0.2, 
-          y: y - grad.y * 0.2, 
-          z: currentZ - (grad.x * 0.2 * 2*x + grad.y * 0.2 * 2*y) 
-        },
-        {
-          color: '#f59e0b',
-          strokeWidth: 3,
-          arrowSize: 0.15
-        }
-      )
-      
-      scene2.add(gradientVector)
-      gradientVectors.push(gradientVector)
-
-      await scene2.play(new Create(gradientVector))
-      await scene2.wait(0.8)
-      
-      // Update position
-      x = x - learningRate * grad.x
-      y = y - learningRate * grad.y
-      const newZ = x*x + y*y
-      
-
+  scene2.add(axes3d)
+  scene2.add(title)
   
-      
-      // Stop if we're close enough to minimum
-      if (Math.abs(x) < 0.1 && Math.abs(y) < 0.1) break
-    }
-    
-    await scene2.wait(0.5)
-  }
-
-  for (const vec of gradientVectors) {
-    // Fade out gradient vector
-    await scene2.play(new FadeOut(vec))
-  }
-
-  // Add final point marker at minimum
-  const endPoint = new Vector3D(
-    { x: 0, y: 0, z: 0 },
-    { x: x, y: y, z: x*x + y*y },
+  await scene2.play(new Create(axes3d, { duration: 1 }))
+  await scene2.play(new FadeIn(title))
+  
+  // Create a proper 3D torus using the new ParametricSurface3D class
+  const R = 1.5 // Major radius  
+  const r = 0.6 // Minor radius
+  
+  // Create the torus surface using parametric equations
+  const torus = new ParametricSurface3D(
+    (u: number, v: number) => {
+      // Standard torus parametric equations:
+      // x = (R + r*cos(v)) * cos(u)
+      // y = (R + r*cos(v)) * sin(u) 
+      // z = r * sin(v)
+      return {
+        x: (R + r * Math.cos(v)) * Math.cos(u),
+        y: (R + r * Math.cos(v)) * Math.sin(u),
+        z: r * Math.sin(v)
+      }
+    },
     {
-      color: '#22c55e',
-      strokeWidth: 8,
-      arrowSize: 0.3
+      uMin: 0, uMax: 2 * PI,     // u goes around the major circle
+      vMin: 0, vMax: 2 * PI,     // v goes around the minor circle
+      uResolution: 24,            // Higher resolution for smooth torus
+      vResolution: 16,
+      color: { r: 0.3, g: 0.7, b: 1, a: 1 },
+      wireframe: false,           // Show as solid surface with mesh
+      showMesh: true,             // Show the wireframe mesh
+      strokeWidth: 1,
+      fillOpacity: 0.6
     }
   )
   
-  scene2.add(endPoint)
-  await scene2.play(new Create(endPoint))
+  scene2.add(torus)
   
-  // Add labels
-  const descentLabel = new Text('Gradient Descent Path', {
-    fontSize: 14,
-    color: '#ffffff'
-  }).move_to({ x: 0, y: -2.5 })
+  // Add equation display with proper LaTeX math notation
+  const equation = new MathText('\\text{Torus: } \\begin{cases} x = (R + r\\cos v)\\cos u \\\\\\\\ y = (R + r\\cos v)\\sin u \\\\\\\\ z = r\\sin v \\end{cases}')
+  equation.move_to({ x: 0, y: -2.5 })
+  equation.setFontSize(16)
+  equation.setCoordinateSystem(axes3d)
   
-  scene2.add(descentLabel)
-  await scene2.play(new FadeIn(descentLabel))
+  scene2.add(equation)
+  await scene2.play(new DrawText(equation, { duration: 2 }))
   
-  addLog('3D Surface with gradient descent completed!')
+  // Animate the torus creation and rotation
+  await scene2.play(new Create(torus, { duration: 2 }))
+  
+  // Rotate the torus to show its 3D nature
+  for (let i = 0; i < 50; i++) {
+    // Orbit the camera around the torus
+    const angle = i * 0.1
+    torus.orbitCamera(angle, Math.PI / 4, 6)
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  
+  addLog('✅ 3D Torus demo completed!')
 }
 
-async function testSimpleCollatz() {
-  addLog('Testing simple Collatz visualization...')
+// ============ EXAMPLE 3: FOURIER SERIES VISUALIZATION ============
+async function fourierSeriesDemo() {
+  addLog('🌊 Running Fourier Series Visualization...')
   
   // Clear scene1
   scene1.stop()
+  // Remove all objects manually since clear() is private
   
-  // Create simple 2D axes
+  // Create axes for the visualization
   const axes = new Axes({
-    xMin: 0, xMax: 15,
-    yMin: 0, yMax: 20,
+    xMin: -PI, xMax: PI,
+    yMin: -1.5, yMax: 1.5,
     showGrid: true,
-    gridOpacity: 0.3,
-    showLabels: true
+    showLabels: false
   })
   
-  scene1.add(axes)
-  await scene1.play(new Create(axes))
+  // Target square wave
+  const squareWave = new FunctionPlot(
+    (x: number) => Math.sin(x) > 0 ? 1 : -1,
+    {
+      xMin: -PI, xMax: PI,
+      color: { r: 1, g: 0.3, b: 0.3, a: 0.6 },
+      strokeWidth: 2
+    }
+  )
   
   // Title
-  const title = new Text('Collatz Conjecture: n=7', {
-    fontSize: 16,
-    color: '#3b82f6'
-  }).move_to({ x: 0, y: 1.5 })
+  const title = new MathText('\\text{Fourier Series Approximation of Square Wave}')
+  title.move_to({ x: 0, y: 1.3 })
+  title.setCoordinateSystem(axes)
+  
+  // Terms counter
+  const termCounter = new MathText('\\text{Terms: } 1')
+  termCounter.move_to({ x: -2.5, y: -1.3 })
+  termCounter.setCoordinateSystem(axes)
+  
+  scene1.add(axes)
+  scene1.add(squareWave)
+  scene1.add(title)
+  scene1.add(termCounter)
+  
+  await scene1.play(new Create(axes))
+  await scene1.play(new Create(squareWave))
+  await scene1.play(new FadeIn(title))
+  await scene1.play(new FadeIn(termCounter))
+  
+  // Fourier series approximation
+  let nTerms = 1
+  
+  const fourierSeries = new FunctionPlot(
+    (x: number) => {
+      let sum = 0
+      // Square wave Fourier series: (4/π) * Σ(sin((2k-1)x)/(2k-1))
+      for (let k = 1; k <= nTerms; k++) {
+        sum += (4 / PI) * Math.sin((2*k - 1) * x) / (2*k - 1)
+      }
+      return sum
+    },
+    {
+      xMin: -PI, xMax: PI,
+      color: { r: 0.2, g: 0.8, b: 1, a: 1 },
+      strokeWidth: 3
+    }
+  )
+  
+  scene1.add(fourierSeries)
+  await scene1.play(new Create(fourierSeries))
+  
+  // Update display based on number of terms
+  scene1.addUpdater(() => {
+    termCounter.setText(`\\text{Terms: } ${nTerms}`)
+  })
+  
+  // Animate increasing terms
+  for (let i = 1; i <= 15; i++) {
+    nTerms = i
+    
+    // Update the Fourier series function with new number of terms
+    fourierSeries.updateFunction((x: number) => {
+      let sum = 0
+      // Square wave Fourier series: (4/π) * Σ(sin((2k-1)x)/(2k-1))
+      for (let k = 1; k <= nTerms; k++) {
+        sum += (4 / PI) * Math.sin((2*k - 1) * x) / (2*k - 1)
+      }
+      return sum
+    })
+    
+    await new Promise(resolve => setTimeout(resolve, 500))
+  }
+  
+  // Show individual harmonic
+  const harmonic = new FunctionPlot(
+    (x: number) => (4 / PI) * Math.sin(x),
+    {
+      xMin: -PI, xMax: PI,
+      color: { r: 1, g: 0.8, b: 0.2, a: 0.8 },
+      strokeWidth: 2
+    }
+  )
+  
+  scene1.add(harmonic)
+  await scene1.play(new Create(harmonic, { duration: 1 }))
+  
+  // Show different harmonics
+  for (let k = 1; k <= 7; k += 2) {
+    await new Promise(resolve => setTimeout(resolve, 800))
+  }
+  
+  await scene1.play(new FadeOut(harmonic))
+  
+  addLog('✅ Fourier Series demo completed!')
+}
+
+// ============ EXAMPLE 4: COMPLEX MANDELBROT SET VISUALIZATION ============
+async function mandelbrotDemo() {
+  addLog('🎨 Generating Mandelbrot Set Fractal...')
+  
+  // Clear scene2
+  scene2.stop()
+  // Remove all objects manually since clear() is private
+  
+  // Create coordinate system for complex plane
+  const axes = new Axes({
+    xMin: -2.5, xMax: 1.5,
+    yMin: -2, yMax: 2,
+    showGrid: true
+  })
+  
+  const title = new MathText('\\text{Mandelbrot Set: } z_{n+1} = z_n^2 + c')
+  title.move_to({ x: 0, y: 1.8 })
+  title.setCoordinateSystem(axes)
+  
+  scene2.add(axes)
+  scene2.add(title)
+  
+  await scene2.play(new Create(axes, { duration: 1 }))
+  await scene2.play(new FadeIn(title))
+  
+  // Mandelbrot iteration function
+  function mandelbrotIterations(cx: number, cy: number, maxIter: number = 50): number {
+    let zx = 0, zy = 0
+    let iteration = 0
+    
+    while (zx * zx + zy * zy <= 4 && iteration < maxIter) {
+      const temp = zx * zx - zy * zy + cx
+      zy = 2 * zx * zy + cy
+      zx = temp
+      iteration++
+    }
+    
+    return iteration
+  }
+  
+  // Generate fractal points with colors
+  const resolution = 60 // Lower for performance
+  const maxIterations = 30
+  const fractalPoints: any[] = []
+  
+  addLog('Computing fractal iterations...')
+  
+  for (let i = 0; i < resolution; i++) {
+    for (let j = 0; j < resolution; j++) {
+      const cx = -2.5 + (i / resolution) * 4
+      const cy = -2 + (j / resolution) * 4
+      
+      const iterations = mandelbrotIterations(cx, cy, maxIterations)
+      
+      // Color based on iteration count
+      let color: any
+      if (iterations === maxIterations) {
+        color = { r: 0, g: 0, b: 0, a: 1 } // Black for set members
+      } else {
+        // Rainbow coloring based on iteration speed
+        const hue = (iterations / maxIterations) * 360
+        const saturation = 1
+        const lightness = iterations < maxIterations ? 0.5 : 0
+        
+        // Convert HSL to RGB (simplified)
+        const c = (1 - Math.abs(2 * lightness - 1)) * saturation
+        const x = c * (1 - Math.abs((hue / 60) % 2 - 1))
+        const m = lightness - c / 2
+        
+        let r = 0, g = 0, b = 0
+        if (hue >= 0 && hue < 60) { r = c; g = x; b = 0 }
+        else if (hue >= 60 && hue < 120) { r = x; g = c; b = 0 }
+        else if (hue >= 120 && hue < 180) { r = 0; g = c; b = x }
+        else if (hue >= 180 && hue < 240) { r = 0; g = x; b = c }
+        else if (hue >= 240 && hue < 300) { r = x; g = 0; b = c }
+        else { r = c; g = 0; b = x }
+        
+        color = { r: r + m, g: g + m, b: b + m, a: 1 }
+      }
+      
+      // Create small circles for each point
+      const point = new Circle({
+        radius: 0.04,
+        color
+      })
+      point.move_to({ x: cx, y: cy })
+      
+      fractalPoints.push(point)
+      scene2.add(point)
+    }
+  }
+  
+  // Animate fractal appearing in waves
+  for (let i = 0; i < fractalPoints.length; i += 20) {
+    const batch = fractalPoints.slice(i, i + 20)
+    for (const point of batch) {
+      await scene2.play(new Create(point, { duration: 0.05 }))
+    }
+  }
+  
+  // Add complexity indicator
+  const complexity = new MathText(`\\text{${fractalPoints.length} points computed}`)
+  complexity.move_to({ x: 0, y: -1.8 })
+  complexity.setCoordinateSystem(axes)
+  
+  scene2.add(complexity)
+  await scene2.play(new FadeIn(complexity))
+  
+  addLog('✅ Mandelbrot Set visualization completed!')
+}
+
+// ============ EXAMPLE 5: PARTICLE SYSTEM ANIMATION ============
+async function particleSystemDemo() {
+  addLog('⚡ Running Particle Physics System...')
+  
+  // Clear scene1
+  scene1.stop()
+  // Remove all objects manually since clear() is private
+  
+  const title = new MathText('\\text{Particle Physics System}')
+  title.move_to({ x: 0, y: 2.8 })
   
   scene1.add(title)
   await scene1.play(new FadeIn(title))
   
-  // Generate Collatz sequence for n=7: 7 → 22 → 11 → 34 → 17 → 52 → 26 → 13 → 40 → 20 → 10 → 5 → 16 → 8 → 4 → 2 → 1
-  const sequence = [7, 22, 11, 34, 17, 52, 26, 13, 40, 20, 10, 5, 16, 8, 4, 2, 1]
-  const points: Point2D[] = sequence.map((value, step) => ({ x: step, y: Math.min(value, 20) }))
+  // Physics parameters
+  const gravity = 0.005
+  const bounce = 0.8
+  const friction = 0.99
+  const bounds = { left: -3.5, right: 3.5, top: 2.5, bottom: -2.5 }
   
-  // Plot the sequence
-  const plot = new PolygonFromPoints(points, {
-    color: '#ef4444',
-    strokeWidth: 3,
-    closed: false,
-    fillOpacity: 0,
-    showPoints: true,
-    pointSize: 6,
-    pointColor: '#dc2626'
-  })
-  
-  scene1.add(plot)
-  await scene1.play(new Create(plot))
-  
-  // Add explanation
-  const explanation = new Text('7→22→11→34→17→...→4→2→1', {
-    fontSize: 12,
-    color: '#ffffff'
-  }).move_to({ x: 0, y: -1.8 })
-  
-  scene1.add(explanation)
-  await scene1.play(new FadeIn(explanation))
-  
-  addLog('Simple Collatz visualization completed!')
-}
-
-// New comprehensive tests
-async function testNewAnimations() {
-  addLog('Testing new animation features...')
-  
-  scene1.stop()
-  
-  // Test NumericValue
-  const counter = new NumericValue(0)
-  const counterText = new Text('Count: 0', { fontSize: 24, color: '#00ff00' }).move_to({ x: -2, y: 2 })
-  
-  scene1.add(counter, counterText)
-  
-  // Update text based on counter value
-  scene1.addUpdater(() => {
-    counterText.setText(`Count: ${Math.round(counter.get())}`)
-  })
-  
-  await scene1.play(new Appear(counterText))
-  
-  // Animate counter from 0 to 10
-  await counter.transitionTo(10, 2)
-  
-  // Test Morph animation
-  const circle = new Circle({ radius: 1, color: '#ff6b6b' }).move_to({ x: 0, y: 0 })
-  const square = new Rectangle({ width: 2, height: 2, color: '#51cf66' }).move_to({ x: 2, y: 0 })
-  
-  scene1.add(circle, square)
-  await scene1.play(new Appear(circle))
-  await scene1.wait(0.5)
-  await scene1.play(new Morph(circle, square))
-  
-  // Test DrawText animation
-  const poem = new Text('Hello Vivid!', { fontSize: 20, color: '#3b82f6' }).move_to({ x: 0, y: -1 })
-  scene1.add(poem)
-  await scene1.play(new DrawText(poem, { direction: 'forward', duration: 2 }))
-  
-  await scene1.wait(1)
-  await scene1.play(new EraseText(poem))
-  
-  addLog('New animations test completed!')
-}
-
-async function testScaleAnimations() {
-  addLog('Testing scale animations...')
-  
-  scene1.stop()
-  
-  const shapes = [
-    new Circle({ radius: 0.5, color: '#ff6b6b' }).move_to({ x: -2, y: 1 }),
-    new Rectangle({ width: 1, height: 1, color: '#51cf66' }).move_to({ x: 0, y: 1 }),
-    new Text('Scale!', { fontSize: 16, color: '#3b82f6' }).move_to({ x: 2, y: 1 })
-  ]
-  
-  scene1.add(...shapes)
-  
-  // Test ExpandFromCenter with different effects
-  await scene1.play(new Parallel([
-    new ExpandFromCenter(shapes[0], { scaleType: 'elastic', duration: 1.5 }),
-    new ExpandFromCenter(shapes[1], { scaleType: 'bounce', duration: 1.5 }),
-    new ExpandFromCenter(shapes[2], { scaleType: 'uniform', duration: 1.5 })
-  ]))
-  
-  await scene1.wait(1)
-  
-  // Test ShrinkToCenter
-  await scene1.play(new Parallel(shapes.map(shape => new ShrinkToCenter(shape))))
-  
-  addLog('Scale animations test completed!')
-}
-
-async function testMotionAnimations() {
-  addLog('Testing motion animations...')
-  
-  scene2.stop()
-  
-  const ball = new Circle({ radius: 0.3, color: '#f59e0b' }).move_to({ x: -3, y: 2 })
-  const spinner = new Rectangle({ width: 1, height: 0.2, color: '#8b5cf6' }).move_to({ x: 0, y: 2 })
-  const orbiter = new Circle({ radius: 0.2, color: '#06b6d4' }).move_to({ x: 3, y: 2 })
-  
-  scene2.add(ball, spinner, orbiter)
-  
-  // Animate all motion types in parallel
-  await scene2.play(new Parallel([
-    new Appear(ball),
-    new Appear(spinner), 
-    new Appear(orbiter)
-  ]))
-  
-  await scene2.play(new Parallel([
-    // Path following
-    new FollowPath(ball, [
-      { x: -3, y: 2 }, { x: -2, y: 1 }, { x: -1, y: 2 }, { x: 0, y: 1 }, { x: 1, y: 2 }
-    ], { duration: 3 }),
+  // Particle class
+  class Particle {
+    public circle: Circle
+    public vx: number = 0
+    public vy: number = 0
+    public x: number
+    public y: number
+    public radius: number
+    public color: any
+    public mass: number
     
-    // Spinning
-    new Spin(spinner, 3, { duration: 3 }),
-    
-    // Orbiting
-    new Orbit(orbiter, { x: 3, y: 0 }, 2, 2, { duration: 3 })
-  ]))
-  
-  // Test Wave animation
-  const waver = new Text('~Wave~', { fontSize: 20, color: '#ec4899' }).move_to({ x: 0, y: -1 })
-  scene2.add(waver)
-  await scene2.play(new Appear(waver))
-  await scene2.play(new Wave(waver, 0.5, 4, 'vertical', { duration: 2 }))
-  
-  addLog('Motion animations test completed!')
-}
-
-async function testHighlightAnimations() {
-  addLog('Testing highlight animations...')
-  
-  scene1.stop()
-  
-  const target = new Text('HIGHLIGHT ME!', { fontSize: 24, color: '#ffffff' }).move_to({ x: 0, y: 0 })
-  scene1.add(target)
-  await scene1.play(new Appear(target))
-  
-  // Test Flash
-  await scene1.play(new Flash(target, { highlightColor: '#ffff00', flashCount: 5, duration: 2 }))
-  
-  await scene1.wait(0.5)
-  
-  // Test Emphasize
-  await scene1.play(new Emphasize(target, { duration: 1.5 }))
-  
-  await scene1.wait(0.5)
-  
-  // Test Circumscribe
-  const circumscribe = new Circumscribe(target, { highlightColor: '#ff6b6b', duration: 2 })
-  await scene1.play(circumscribe)
-  
-  addLog('Highlight animations test completed!')
-}
-
-async function testMathText() {
-  addLog('Testing MathText rendering...')
-  
-  scene2.stop()
-  
-  const equations = [
-    new MathText('E = mc²', { fontSize: 24, color: '#3b82f6' }).moveTo({ x: 0, y: 2 }),
-    new MathText('∫₀^∞ e^(-x²) dx = √π/2', { fontSize: 18, color: '#10b981' }).moveTo({ x: 0, y: 1 }),
-    new MathText('∇ × F = (∂R/∂y - ∂Q/∂z, ∂P/∂z - ∂R/∂x, ∂Q/∂x - ∂P/∂y)', { fontSize: 14, color: '#f59e0b' }).moveTo({ x: 0, y: 0 }),
-    new MathText('α + β = γ → θ ≈ π/4', { fontSize: 16, color: '#ec4899' }).moveTo({ x: 0, y: -1 })
-  ]
-  
-  scene2.add(...equations)
-  
-  for (const eq of equations) {
-    await scene2.play(new DrawText(eq, { direction: 'forward', duration: 1 }))
-    await scene2.wait(0.5)
-  }
-  
-  addLog('MathText test completed!')
-}
-
-async function testMatrixAndTable() {
-  addLog('Testing Matrix and Table objects...')
-  
-  scene1.stop()
-  
-  // Test Matrix
-  const matrix = new Matrix([
-    [1, 2, 3],
-    [4, 5, 6], 
-    [7, 8, 9]
-  ], { 
-    fontSize: 16, 
-    color: '#3b82f6',
-    bracketStyle: 'square'
-  }).moveTo({ x: -2, y: 1 })
-  
-  // Test Table
-  const table = new Table([
-    ['Name', 'Age', 'Score'],
-    ['Alice', '25', '95'],
-    ['Bob', '30', '87'],
-    ['Carol', '22', '92']
-  ], {
-    fontSize: 12,
-    color: '#10b981',
-    cellPadding: 0.2
-  }).moveTo({ x: 2, y: 0 })
-  
-  scene1.add(matrix, table)
-  
-  await scene1.play(new Parallel([
-    new ExpandFromCenter(matrix, { scaleType: 'elastic' }),
-    new ExpandFromCenter(table, { scaleType: 'bounce' })
-  ]))
-  
-  // Highlight specific elements
-  const highlight = new HighlightBox(matrix, { color: '#ff6b6b', padding: 0.3 })
-  scene1.add(highlight)
-  await scene1.play(new Appear(highlight))
-  
-  addLog('Matrix and Table test completed!')
-}
-
-async function testNumberLine() {
-  addLog('Testing NumberLine...')
-  
-  scene2.stop()
-  
-  const numberLine = new NumberLine({
-    xMin: -5,
-    xMax: 5,
-    step: 1,
-    length: 8,
-    showLabels: true,
-    includeArrow: true
-  }).moveTo({ x: 0, y: 0 })
-  
-  scene2.add(numberLine)
-  await scene2.play(new Appear(numberLine))
-  
-  // Add moving marker
-  const marker = numberLine.addNumber(0, '#ff6b6b')
-  scene2.add(marker)
-  await scene2.play(new Appear(marker))
-  
-  // Animate marker along number line
-  for (let i = -4; i <= 4; i++) {
-    marker.setValue(i)
-    await scene2.wait(0.3)
-  }
-  
-  addLog('NumberLine test completed!')
-}
-
-async function testGraphAndTree() {
-  addLog('Testing Graph and Tree visualization...')
-  
-  scene1.stop()
-  
-  // Create a simple graph
-  const graph = new Graph({
-    nodeRadius: 0.3,
-    nodeColor: '#3b82f6',
-    edgeColor: '#ffffff',
-    layout: 'circle',
-    spacing: 2
-  }).moveTo({ x: -2, y: 0 })
-  
-  // Add nodes
-  const nodes: GraphNode[] = [
-    { id: 'A', label: 'A', color: '#ff6b6b' },
-    { id: 'B', label: 'B', color: '#10b981' },
-    { id: 'C', label: 'C', color: '#f59e0b' },
-    { id: 'D', label: 'D', color: '#8b5cf6' }
-  ]
-  
-  nodes.forEach(node => graph.addNode(node))
-  
-  // Add edges
-  const edges: GraphEdge[] = [
-    { from: 'A', to: 'B', directed: true },
-    { from: 'B', to: 'C', directed: true },
-    { from: 'C', to: 'D', directed: true },
-    { from: 'D', to: 'A', directed: true }
-  ]
-  
-  edges.forEach(edge => graph.addEdge(edge))
-  
-  // Create a tree
-  const tree = new Tree().moveTo({ x: 2, y: 0 })
-  tree.buildFromData({
-    label: 'Root',
-    children: [
-      { label: 'Child 1', children: [{ label: 'Leaf 1' }, { label: 'Leaf 2' }] },
-      { label: 'Child 2', children: [{ label: 'Leaf 3' }] }
-    ]
-  })
-  
-  scene1.add(graph, tree)
-  
-  await scene1.play(new Parallel([
-    new ExpandFromCenter(graph),
-    new ExpandFromCenter(tree)
-  ]))
-  
-  addLog('Graph and Tree test completed!')
-}
-
-async function testAnimationGroups() {
-  addLog('Testing AnimationGroup coordination...')
-  
-  scene2.stop()
-  
-  const objects = [
-    new Circle({ radius: 0.4, color: '#ff6b6b' }).move_to({ x: -2, y: 1 }),
-    new Rectangle({ width: 0.8, height: 0.8, color: '#10b981' }).move_to({ x: 0, y: 1 }),
-    new Text('Group!', { fontSize: 16, color: '#3b82f6' }).move_to({ x: 2, y: 1 })
-  ]
-  
-  scene2.add(...objects)
-  
-  // Test Sequence (one after another)
-  await scene2.play(new Sequence([
-    new ExpandFromCenter(objects[0]),
-    new ExpandFromCenter(objects[1]),  
-    new ExpandFromCenter(objects[2])
-  ]))
-  
-  await scene2.wait(0.5)
-  
-  // Test staggered animation
-  await scene2.play(new AnimationGroup([
-    new Spin(objects[0], 2),
-    new Wave(objects[1], 0.5, 3, 'vertical'),
-    new Flash(objects[2], { flashCount: 4 })
-  ], { groupType: 'staggered', staggerDelay: 0.3 }))
-  
-  addLog('AnimationGroup test completed!')
-}
-
-async function testUpdaterSystem() {
-  addLog('Testing Updater system...')
-  
-  scene1.stop()
-  
-  const clock = new Text('Time: 0.0s', { fontSize: 20, color: '#00ff00' }).move_to({ x: 0, y: 2 })
-  const spinner = new Rectangle({ width: 1, height: 0.1, color: '#ff6b6b' }).move_to({ x: 0, y: 0 })
-  
-  scene1.add(clock, spinner)
-  await scene1.play(new Parallel([new Appear(clock), new Appear(spinner)]))
-  
-  // Add updaters
-  let startTime = Date.now()
-  
-  scene1.addUpdater(() => {
-    const elapsed = (Date.now() - startTime) / 1000
-    clock.setText(`Time: ${elapsed.toFixed(1)}s`)
-  })
-  
-  scene1.addUpdater(() => {
-    const time = (Date.now() - startTime) / 1000
-    spinner.transform.rotate = time * 2 // Continuous rotation
-  })
-  
-  // Always redraw example
-  const pulse = new Circle({ radius: 0.5, color: '#3b82f6' }).move_to({ x: 0, y: -1.5 })
-  scene1.add(pulse)
-  await scene1.play(new Appear(pulse))
-  
-  scene1.alwaysRedraw(() => {
-    const time = (Date.now() - startTime) / 1000
-    const scale = 1 + 0.3 * Math.sin(time * 4)
-    pulse.transform.scale.x = scale
-    pulse.transform.scale.y = scale
-  })
-  
-  // Let it run for a bit
-  await scene1.wait(3)
-  
-  scene1.clearUpdaters()
-  addLog('Updater system test completed!')
-}
-
-// Add test buttons to the UI
-function addTestButtons() {
-  const buttonsContainer = document.querySelector('.controls')
-  if (!buttonsContainer) return
-  
-  const tests = [
-    { name: 'New Animations', fn: testNewAnimations },
-    { name: 'Scale Animations', fn: testScaleAnimations }, 
-    { name: 'Motion Animations', fn: testMotionAnimations },
-    { name: 'Highlight Effects', fn: testHighlightAnimations },
-    { name: 'MathText', fn: testMathText },
-    { name: 'Matrix & Table', fn: testMatrixAndTable },
-    { name: 'NumberLine', fn: testNumberLine },
-    { name: 'Graph & Tree', fn: testGraphAndTree },
-    { name: 'Animation Groups', fn: testAnimationGroups },
-    { name: 'Updater System', fn: testUpdaterSystem }
-  ]
-  
-  tests.forEach(test => {
-    const button = document.createElement('button')
-    button.textContent = test.name
-    button.onclick = () => {
-      addLog(`Starting ${test.name} test...`)
-      test.fn().catch(err => addLog(`Error in ${test.name}: ${err.message}`))
+    constructor(x: number, y: number, radius: number, color: any) {
+      this.x = x
+      this.y = y
+      this.radius = radius
+      this.color = color
+      this.mass = radius * radius // Mass proportional to area
+      
+      this.circle = new Circle({
+        radius: this.radius,
+        color: this.color
+      })
+      this.circle.move_to({ x: this.x, y: this.y })
+      
+      // Random initial velocity
+      this.vx = (Math.random() - 0.5) * 0.1
+      this.vy = (Math.random() - 0.5) * 0.1
     }
-    buttonsContainer.appendChild(button)
+    
+    update() {
+      // Apply gravity
+      this.vy -= gravity
+      
+      // Apply friction
+      this.vx *= friction
+      this.vy *= friction
+      
+      // Update position
+      this.x += this.vx
+      this.y += this.vy
+      
+      // Boundary collisions
+      if (this.x - this.radius < bounds.left) {
+        this.x = bounds.left + this.radius
+        this.vx = -this.vx * bounce
+      }
+      if (this.x + this.radius > bounds.right) {
+        this.x = bounds.right - this.radius
+        this.vx = -this.vx * bounce
+      }
+      if (this.y - this.radius < bounds.bottom) {
+        this.y = bounds.bottom + this.radius
+        this.vy = -this.vy * bounce
+      }
+      if (this.y + this.radius > bounds.top) {
+        this.y = bounds.top - this.radius
+        this.vy = -this.vy * bounce
+      }
+      
+      // Update visual position
+      this.circle.move_to({ x: this.x, y: this.y })
+    }
+    
+    // Check collision with another particle
+    checkCollision(other: Particle) {
+      const dx = this.x - other.x
+      const dy = this.y - other.y
+      const distance = Math.sqrt(dx * dx + dy * dy)
+      const minDistance = this.radius + other.radius
+      
+      if (distance < minDistance) {
+        // Collision detected - elastic collision
+        const angle = Math.atan2(dy, dx)
+        const sin = Math.sin(angle)
+        const cos = Math.cos(angle)
+        
+        // Separate particles
+        const overlap = minDistance - distance
+        const separateX = cos * overlap * 0.5
+        const separateY = sin * overlap * 0.5
+        
+        this.x += separateX
+        this.y += separateY
+        other.x -= separateX
+        other.y -= separateY
+        
+        // Calculate relative velocity
+        const vRelX = this.vx - other.vx
+        const vRelY = this.vy - other.vy
+        const relativeVelocity = vRelX * cos + vRelY * sin
+        
+        if (relativeVelocity > 0) return // Objects separating
+        
+        // Collision impulse
+        const impulse = 2 * relativeVelocity / (this.mass + other.mass)
+        
+        this.vx -= impulse * other.mass * cos
+        this.vy -= impulse * other.mass * sin
+        other.vx += impulse * this.mass * cos
+        other.vy += impulse * this.mass * sin
+      }
+    }
+  }
+  
+  // Create particles
+  const particles: Particle[] = []
+  const colors = [
+    { r: 1, g: 0.3, b: 0.3, a: 1 },
+    { r: 0.3, g: 1, b: 0.3, a: 1 },
+    { r: 0.3, g: 0.3, b: 1, a: 1 },
+    { r: 1, g: 1, b: 0.3, a: 1 },
+    { r: 1, g: 0.3, b: 1, a: 1 },
+    { r: 0.3, g: 1, b: 1, a: 1 }
+  ]
+  
+  for (let i = 0; i < 12; i++) {
+    const x = (Math.random() - 0.5) * 6
+    const y = Math.random() * 3 + 1
+    const radius = 0.1 + Math.random() * 0.15
+    const color = colors[i % colors.length]
+    
+    const particle = new Particle(x, y, radius, color)
+    particles.push(particle)
+    scene1.add(particle.circle)
+  }
+  
+  // Animate particles appearing
+  for (const particle of particles) {
+    await scene1.play(new Create(particle.circle, { duration: 0.1 }))
+  }
+  
+  // Add boundary walls
+  const walls = [
+    new Line({ x: bounds.left, y: bounds.bottom }, { x: bounds.right, y: bounds.bottom }, {
+      color: { r: 0.5, g: 0.5, b: 0.5, a: 1 }, strokeWidth: 3
+    }),
+    new Line({ x: bounds.left, y: bounds.bottom }, { x: bounds.left, y: bounds.top }, {
+      color: { r: 0.5, g: 0.5, b: 0.5, a: 1 }, strokeWidth: 3
+    }),
+    new Line({ x: bounds.right, y: bounds.bottom }, { x: bounds.right, y: bounds.top }, {
+      color: { r: 0.5, g: 0.5, b: 0.5, a: 1 }, strokeWidth: 3
+    })
+  ]
+  
+  walls.forEach(wall => scene1.add(wall))
+  for (const wall of walls) {
+    await scene1.play(new Create(wall, { duration: 0.2 }))
+  }
+  
+  // Physics simulation updater
+  let frameCount = 0
+  
+  scene1.addUpdater(() => {
+    frameCount++
+    
+    // Update all particles
+    particles.forEach(particle => {
+      particle.update()
+    })
+    
+    // Check particle-particle collisions
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        particles[i].checkCollision(particles[j])
+      }
+    }
+    
+    // Occasionally add energy (simulate external forces)
+    if (frameCount % 300 === 0) {
+      particles.forEach(particle => {
+        particle.vx += (Math.random() - 0.5) * 0.02
+        particle.vy += (Math.random() - 0.5) * 0.02
+      })
+    }
   })
+  
+  // Add status display
+  const status = new MathText('\\text{Physics: Gravity, Collisions, Bouncing}')
+  status.move_to({ x: 0, y: -2.2 })
+  
+  scene1.add(status)
+  await scene1.play(new FadeIn(status))
+  
+  // Let simulation run
+  await new Promise(resolve => setTimeout(resolve, 8000))
+  
+  addLog('✅ Particle system simulation completed!')
 }
 
-// Test basic functionality on load  
-setTimeout(() => {
-  addLog('Adding comprehensive test buttons...')
-  addTestButtons()
-  addLog('Ready for comprehensive testing!')
-}, 500)
+// ============ EXAMPLE 6: RIEMANN HYPOTHESIS VISUALIZATION ============
+async function riemannHypothesisDemo() {
+  addLog('🔢 Visualizing Riemann Hypothesis and Zeta Function...')
+  
+  // Clear scene1
+  scene1.stop()
+  // Remove all objects manually since clear() is private
+  
+  // Create coordinate system for the critical strip Re(s) = 1/2
+  const axes = new Axes({
+    xMin: -1, xMax: 2,
+    yMin: -8, yMax: 8,
+    showGrid: true,
+    width: 400,      // 300 pixels wide
+    height: 200,     // 200 pixels tall
+    maintainAspectRatio: false
+  })
+  
+  // Position the coordinate system in the center-left of the canvas
+  axes.move_to({ x: -1, y: 0 })
+  
+  scene1.add(axes)
+  await scene1.play(new Create(axes, { duration: 1 }))
+  
+  // Create a single text object that we'll reuse for all explanations
+  let currentExplanation = new MathText('\\text{Welcome to the Riemann Hypothesis!}')
+  currentExplanation.move_to({ x: 0.5, y: 7 })
+  currentExplanation.setFontSize(12)
+  currentExplanation.setCoordinateSystem(axes)
+  
+  scene1.add(currentExplanation)
+  await scene1.play(new FadeIn(currentExplanation, { duration: 2 }))
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  // Step 1: Explain the complex plane
+  currentExplanation.setText('\\text{This is the complex plane where } s = \\sigma + it')
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  const realAxis = new MathText('\\text{Real (}\\sigma\\text{)}')
+  realAxis.move_to({ x: 1.7, y: -0.5 })
+  realAxis.setFontSize(10)
+  realAxis.setCoordinateSystem(axes)
+  
+  const imagAxis = new MathText('\\text{Imaginary (}it\\text{)}')
+  imagAxis.move_to({ x: -0.8, y: 5 })
+  imagAxis.setFontSize(10)
+  imagAxis.setCoordinateSystem(axes)
+  
+  scene1.add(realAxis)
+  scene1.add(imagAxis)
+  
+  await scene1.play(new FadeIn(realAxis, { duration: 1 }))
+  await scene1.play(new FadeIn(imagAxis, { duration: 1 }))
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  // Step 2: Title and main hypothesis
+  const title = new MathText('\\text{Riemann Hypothesis: } \\zeta(s) = 0 \\text{ at } \\text{Re}(s) = \\frac{1}{2}')
+  title.move_to({ x: 0.5, y: 6 })
+  title.setFontSize(10)
+  title.setCoordinateSystem(axes)
+  
+  scene1.add(title)
+  await scene1.play(new FadeIn(title, { duration: 2 }))
+  await new Promise(resolve => setTimeout(resolve, 1500))
+  
+  // Clear temporary labels but keep title
+  await scene1.play(new FadeOut(realAxis))
+  await scene1.play(new FadeOut(imagAxis))
+  scene1.remove(realAxis)
+  scene1.remove(imagAxis)
+  
+  // Step 3: Introduce the critical strip
+  currentExplanation.setText('\\text{Let\'s see the "critical strip" where zeros live}')
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  // Show the critical strip boundaries
+  const leftBoundary = new Line(
+    { x: 0, y: -8 },
+    { x: 0, y: 8 },
+    {
+      color: { r: 0.5, g: 0.5, b: 1, a: 0.6 },
+      strokeWidth: 2
+    }
+  )
+  leftBoundary.setCoordinateSystem(axes)
+  
+  const rightBoundary = new Line(
+    { x: 1, y: -8 },
+    { x: 1, y: 8 },
+    {
+      color: { r: 0.5, g: 0.5, b: 1, a: 0.6 },
+      strokeWidth: 2
+    }
+  )
+  rightBoundary.setCoordinateSystem(axes)
+  
+  scene1.add(leftBoundary)
+  scene1.add(rightBoundary)
+  
+  await scene1.play(new Create(leftBoundary, { duration: 0.8 }))
+  await scene1.play(new Create(rightBoundary, { duration: 0.8 }))
+  
+  // Add strip label
+  const stripLabel = new MathText('\\text{Critical Strip: } 0 < \\text{Re}(s) < 1')
+  stripLabel.move_to({ x: 0.5, y: -6 })
+  stripLabel.setFontSize(10)
+  stripLabel.setCoordinateSystem(axes)
+  
+  scene1.add(stripLabel)
+  await scene1.play(new FadeIn(stripLabel))
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  // Step 4: Introduce the critical line
+  currentExplanation.setText('\\text{Hypothesis: ALL zeros lie on this red line}')
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  // Critical line at Re(s) = 1/2
+  const criticalLine = new Line(
+    { x: 0.5, y: -8 },
+    { x: 0.5, y: 8 },
+    {
+      color: { r: 1, g: 0, b: 0, a: 0.8 },
+      strokeWidth: 3
+    }
+  )
+  criticalLine.setCoordinateSystem(axes)
+  
+  // Label for critical line
+  const criticalLineLabel = new MathText('\\text{Critical Line: } \\text{Re}(s) = \\frac{1}{2}')
+  criticalLineLabel.move_to({ x: 1.2, y: 5 })
+  criticalLineLabel.setFontSize(10)
+  criticalLineLabel.setCoordinateSystem(axes)
+  
+  scene1.add(criticalLine)
+  scene1.add(criticalLineLabel)
+  
+  await scene1.play(new Create(criticalLine, { duration: 1 }))
+  await scene1.play(new FadeIn(criticalLineLabel))
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  // Step 5: Introduce the zeros
+  currentExplanation.setText('\\text{Green dots show actual zeros where } \\zeta(s) = 0')
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  // Known non-trivial zeros scaled down to fit coordinate system
+  const knownZeros = [
+    1.4, 2.1, 2.5, 3.0, 3.3, 3.8, 4.1, 4.3  // Scaled down by factor of ~10
+  ]
+  
+  // Plot the known zeros
+  const zeros: Circle[] = []
+  
+  for (let i = 0; i < Math.min(knownZeros.length, 6); i++) { // Show fewer to avoid crowding
+    const t = knownZeros[i]
+    
+    // Zero at s = 1/2 + it
+    const zero = new Circle({
+      radius: 0.1,  // Smaller radius for smaller coordinate system
+      color: { r: 0, g: 1, b: 0, a: 1 }
+    })
+    zero.move_to({ x: 0.5, y: t })
+    zero.setCoordinateSystem(axes)
+    
+    // Corresponding zero at s = 1/2 - it (complex conjugate)
+    const conjugateZero = new Circle({
+      radius: 0.1,
+      color: { r: 0, g: 1, b: 0, a: 1 }
+    })
+    conjugateZero.move_to({ x: 0.5, y: -t })
+    conjugateZero.setCoordinateSystem(axes)
+    
+    zeros.push(zero, conjugateZero)
+    scene1.add(zero)
+    scene1.add(conjugateZero)
+  }
+  
+  // Animate zeros appearing
+  for (const zero of zeros) {
+    await scene1.play(new Create(zero, { duration: 0.3 }))
+  }
+  
+  // Add Euler product formula
+  const eulerProduct = new MathText('\\zeta(s) = \\prod_{p} \\frac{1}{1-p^{-s}}')
+  eulerProduct.move_to({ x: 0, y: -5 })
+  eulerProduct.setFontSize(10)
+  eulerProduct.setCoordinateSystem(axes)
+  
+  scene1.add(eulerProduct)
+  await scene1.play(new FadeIn(eulerProduct, { duration: 2 }))
+  await new Promise(resolve => setTimeout(resolve, 1500))
+  
+  // Count of zeros
+  const zeroCount = new MathText(`\\text{Zeros shown: } ${zeros.length}`)
+  zeroCount.move_to({ x: 1.5, y: 4 })
+  zeroCount.setFontSize(10)
+  zeroCount.setCoordinateSystem(axes)
+  
+  scene1.add(zeroCount)
+  await scene1.play(new FadeIn(zeroCount))
+  
+  // Step 6: Highlight the zeros pattern
+  currentExplanation.setText('\\text{Notice: ALL these zeros lie on the critical line!}')
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  // Flash the zeros to highlight them
+  for (const zero of zeros) {
+    await scene1.play(new Flash(zero))
+    await new Promise(resolve => setTimeout(resolve, 150))
+  }
+  
+  await new Promise(resolve => setTimeout(resolve, 1000))
+  
+  // Step 7: The big question
+  currentExplanation.setText('\\text{Question: Do ALL infinite zeros follow this pattern?}')
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  // Add hypothesis statement
+  const hypothesis = new MathText('\\text{If true: $1M prize awaits!}')
+  hypothesis.move_to({ x: 0, y: -7 })
+  hypothesis.setFontSize(10)
+  hypothesis.setColor({ r: 1, g: 0.8, b: 0, a: 1 })
+  hypothesis.setCoordinateSystem(axes)
+  
+  scene1.add(hypothesis)
+  await scene1.play(new FadeIn(hypothesis, { duration: 2 }))
+  await scene1.play(new Flash(hypothesis))
+  await new Promise(resolve => setTimeout(resolve, 2000))
+  
+  addLog('✅ Riemann Hypothesis visualization completed!')
+}
 
-setTimeout(() => {
-  addLog('Running New Animations demo...')
-  testNewAnimations()
-}, 1000)
+// ============ EVENT HANDLERS FOR ALL 6 EXAMPLES ============
+
+// Event listeners for example buttons
+document.getElementById('example1')?.addEventListener('click', gradientDescentDemo)
+document.getElementById('example2')?.addEventListener('click', torusDemo)
+document.getElementById('example3')?.addEventListener('click', fourierSeriesDemo)
+document.getElementById('example4')?.addEventListener('click', mandelbrotDemo)
+document.getElementById('example5')?.addEventListener('click', particleSystemDemo)
+document.getElementById('example6')?.addEventListener('click', riemannHypothesisDemo)
+
+// Utility functions
+function clearAll() {
+  scene1.stop()
+  scene2.stop()
+  
+  // Clear all objects from both scenes
+  // Since clear() method is private, we need to manually remove objects
+  // The Scene class should have a way to remove all objects, but for now we'll stop and recreate
+  scene1 = new Scene(canvas1)
+  scene2 = new Scene(canvas2)
+  
+  addLog('All scenes cleared and reset')
+}
+
+// Additional event listeners
+document.getElementById('clear-all')?.addEventListener('click', clearAll)
+
+// Auto-start demo disabled - all demos run on button click only
+
+// Final setup logging
+addLog('🎯 Advanced Mathematical Visualization Playground Ready!')
+addLog('📊 Available Examples:')
+addLog('  1. Gradient Descent Optimization')
+addLog('  2. 3D Torus with Rotation')
+addLog('  3. Fourier Series Approximation') 
+addLog('  4. Mandelbrot Fractal Generation')
+addLog('  5. Particle Physics System')
+addLog('  6. Riemann Hypothesis & Zeta Function')
+addLog('🎮 Click any example button to begin!')

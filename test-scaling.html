@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Vivid Scaling Test</title>
+</head>
+<body>
+    <canvas id="canvas" width="800" height="600"></canvas>
+    <div id="info"></div>
+    
+    <script type="module">
+        import { Scene, Axes, Circle, MathText, CoordinateSystemUtils } from './packages/core/dist/index.js'
+        
+        const canvas = document.getElementById('canvas')
+        const scene = new Scene(canvas)
+        const info = document.getElementById('info')
+        
+        // Test 1: Default axes
+        const axes1 = new Axes({
+            xMin: -2, xMax: 2,
+            yMin: -2, yMax: 2,
+            showGrid: true
+        })
+        axes1.move_to({ x: -2, y: 0 })
+        
+        // Test 2: Wide axes
+        const axes2 = new Axes({
+            xMin: -2, xMax: 2,
+            yMin: -2, yMax: 2,
+            width: 400,
+            height: 100,
+            showGrid: true
+        })
+        axes2.move_to({ x: 2, y: 0 })
+        
+        // Add test circles
+        const circle1 = new Circle({ radius: 1, color: { r: 1, g: 0, b: 0, a: 1 } })
+        circle1.move_to({ x: 0, y: 0 })
+        circle1.setCoordinateSystem(axes1)
+        
+        const circle2 = new Circle({ radius: 1, color: { r: 0, g: 1, b: 0, a: 1 } })
+        circle2.move_to({ x: 0, y: 0 })
+        circle2.setCoordinateSystem(axes2)
+        
+        // Debug info
+        const defaultScale = CoordinateSystemUtils.getEffectiveScale(circle1)
+        const customScale = CoordinateSystemUtils.getEffectiveScale(circle2)
+        
+        info.innerHTML = `
+            <p>Default axes scale: ${defaultScale}</p>
+            <p>Custom axes scale: ${customScale}</p>
+            <p>Expected custom scale: ${Math.min(400/4, 100/4)} = ${Math.min(100, 25)} = 25</p>
+        `
+        
+        scene.add(axes1)
+        scene.add(axes2)
+        scene.add(circle1)
+        scene.add(circle2)
+        
+        scene.start()
+    </script>
+</body>
+</html>

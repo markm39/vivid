@@ -1,7 +1,8 @@
-import type { VividObject, Point2D, Color, Transform2D } from '../types.js'
+import type { VividObject, Point2D, Color, Transform2D, Scale2D } from '../types.js'
 import { generateId } from '../utils.js'
 import { Text } from './Text.js'
 import { Line } from './Line.js'
+import { CoordinateSystemUtils } from '../CoordinateSystem.js'
 
 export interface AxesOptions {
   xMin?: number
@@ -21,6 +22,11 @@ export interface AxesOptions {
   labelSize?: number
   strokeWidth?: number
   gridOpacity?: number
+  // New dimension and scaling options
+  width?: number        // Physical width in pixels (default: auto-calculate)
+  height?: number       // Physical height in pixels (default: auto-calculate)
+  pixelsPerUnit?: number // Scale factor (default: 80)
+  maintainAspectRatio?: boolean // Whether to maintain aspect ratio when using width/height (default: true)
 }
 
 export class Axes implements VividObject {
@@ -28,6 +34,7 @@ export class Axes implements VividObject {
   transform: Transform2D
   color: Color
   visible: boolean = true
+  coordinateSystem?: VividObject
 
   private xMin: number
   private xMax: number
@@ -46,6 +53,10 @@ export class Axes implements VividObject {
   private labelSize: number
   private strokeWidth: number
   private gridOpacity: number
+  private width?: number
+  private height?: number
+  private pixelsPerUnit: number
+  private maintainAspectRatio: boolean
 
   constructor(options: AxesOptions = {}) {
     this.id = generateId()
@@ -75,6 +86,12 @@ export class Axes implements VividObject {
     this.labelSize = options.labelSize ?? 14
     this.strokeWidth = options.strokeWidth ?? 2
     this.gridOpacity = options.gridOpacity ?? 0.3
+    
+    // New dimension and scaling options
+    this.width = options.width
+    this.height = options.height
+    this.pixelsPerUnit = options.pixelsPerUnit ?? 80
+    this.maintainAspectRatio = options.maintainAspectRatio ?? true
 
     this.transform = {
       translate: { x: 0, y: 0 },
@@ -87,9 +104,9 @@ export class Axes implements VividObject {
     if (typeof color === 'string') {
       const hex = color.replace('#', '')
       return {
-        r: parseInt(hex.substr(0, 2), 16) / 255,
-        g: parseInt(hex.substr(2, 2), 16) / 255,
-        b: parseInt(hex.substr(4, 2), 16) / 255,
+        r: parseInt(hex.substring(0, 2), 16) / 255,
+        g: parseInt(hex.substring(2, 4), 16) / 255,
+        b: parseInt(hex.substring(4, 6), 16) / 255,
         a: 1
       }
     }
@@ -103,34 +120,35 @@ export class Axes implements VividObject {
   render(ctx: CanvasRenderingContext2D): void {
     ctx.save()
     
-    // Apply transform
-    const scale = 80 // Scale for visibility
-    ctx.translate(this.transform.translate.x * scale, this.transform.translate.y * scale)
-    ctx.scale(this.transform.scale.x, this.transform.scale.y)
-    ctx.rotate(this.transform.rotate)
+    // Get Scale2D for this axes - this will handle maintainAspectRatio logic
+    const scale2D = CoordinateSystemUtils.getScale2DFromCoordinateSystem(this)
+    
+    // Apply world transform (including coordinate system)
+    const worldTransform = this.getWorldTransform()
+    CoordinateSystemUtils.applyTransformToContextWithScale2D(ctx, worldTransform, scale2D)
 
     // Draw grid lines if enabled
     if (this.showGrid) {
-      this.drawGrid(ctx, scale)
+      this.drawGrid(ctx, scale2D)
     }
 
     // Draw main axes
-    this.drawAxes(ctx, scale)
+    this.drawAxes(ctx, scale2D)
 
     // Draw tick marks if enabled
     if (this.showTickMarks) {
-      this.drawTickMarks(ctx, scale)
+      this.drawTickMarks(ctx, scale2D)
     }
 
     // Draw labels if enabled
     if (this.showLabels) {
-      this.drawLabels(ctx, scale)
+      this.drawLabels(ctx, scale2D)
     }
 
     ctx.restore()
   }
 
-  private drawGrid(ctx: CanvasRenderingContext2D, scale: number): void {
+  private drawGrid(ctx: CanvasRenderingContext2D, scale: Scale2D): void {
     ctx.strokeStyle = `rgba(${Math.round(this.gridColor.r * 255)}, ${Math.round(this.gridColor.g * 255)}, ${Math.round(this.gridColor.b * 255)}, ${this.gridOpacity})`
     ctx.lineWidth = 1
     
@@ -138,8 +156,8 @@ export class Axes implements VividObject {
     for (let x = this.xMin; x <= this.xMax; x += this.xStep) {
       if (x === 0) continue // Skip center line (will be drawn as axis)
       ctx.beginPath()
-      ctx.moveTo(x * scale, this.yMin * scale)
-      ctx.lineTo(x * scale, this.yMax * scale)
+      ctx.moveTo(x * scale.x, this.yMin * scale.y)
+      ctx.lineTo(x * scale.x, this.yMax * scale.y)
       ctx.stroke()
     }
     
@@ -147,31 +165,32 @@ export class Axes implements VividObject {
     for (let y = this.yMin; y <= this.yMax; y += this.yStep) {
       if (y === 0) continue // Skip center line (will be drawn as axis)
       ctx.beginPath()
-      ctx.moveTo(this.xMin * scale, y * scale)
-      ctx.lineTo(this.xMax * scale, y * scale)
+      ctx.moveTo(this.xMin * scale.x, y * scale.y)
+      ctx.lineTo(this.xMax * scale.x, y * scale.y)
       ctx.stroke()
     }
   }
 
-  private drawAxes(ctx: CanvasRenderingContext2D, scale: number): void {
+  private drawAxes(ctx: CanvasRenderingContext2D, scale: Scale2D): void {
     ctx.strokeStyle = `rgba(${Math.round(this.axisColor.r * 255)}, ${Math.round(this.axisColor.g * 255)}, ${Math.round(this.axisColor.b * 255)}, ${this.axisColor.a})`
     ctx.lineWidth = this.strokeWidth
     
     // X-axis (horizontal line at y = 0)
     ctx.beginPath()
-    ctx.moveTo(this.xMin * scale, 0)
-    ctx.lineTo(this.xMax * scale, 0)
+    ctx.moveTo(this.xMin * scale.x, 0)
+    ctx.lineTo(this.xMax * scale.x, 0)
     ctx.stroke()
     
     // Y-axis (vertical line at x = 0)
     ctx.beginPath()
-    ctx.moveTo(0, this.yMin * scale)
-    ctx.lineTo(0, this.yMax * scale)
+    ctx.moveTo(0, this.yMin * scale.y)
+    ctx.lineTo(0, this.yMax * scale.y)
     ctx.stroke()
 
-    // Add arrow heads
-    this.drawArrowHead(ctx, this.xMax * scale, 0, 0, scale * 0.15) // X-axis arrow
-    this.drawArrowHead(ctx, 0, this.yMax * scale, Math.PI / 2, scale * 0.15) // Y-axis arrow
+    // Add arrow heads (use average scale for arrow size)
+    const avgScale = (scale.x + scale.y) / 2
+    this.drawArrowHead(ctx, this.xMax * scale.x, 0, 0, avgScale * 0.15) // X-axis arrow
+    this.drawArrowHead(ctx, 0, this.yMax * scale.y, Math.PI / 2, avgScale * 0.15) // Y-axis arrow
   }
 
   private drawArrowHead(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number): void {
@@ -190,18 +209,19 @@ export class Axes implements VividObject {
     ctx.restore()
   }
 
-  private drawTickMarks(ctx: CanvasRenderingContext2D, scale: number): void {
+  private drawTickMarks(ctx: CanvasRenderingContext2D, scale: Scale2D): void {
     ctx.strokeStyle = `rgba(${Math.round(this.tickColor.r * 255)}, ${Math.round(this.tickColor.g * 255)}, ${Math.round(this.tickColor.b * 255)}, ${this.tickColor.a})`
     ctx.lineWidth = 1
     
-    const tickLength = this.tickSize * scale
+    const avgScale = (scale.x + scale.y) / 2
+    const tickLength = this.tickSize * avgScale
     
     // X-axis ticks
     for (let x = this.xMin; x <= this.xMax; x += this.xStep) {
       if (x === 0) continue // Skip origin
       ctx.beginPath()
-      ctx.moveTo(x * scale, -tickLength / 2)
-      ctx.lineTo(x * scale, tickLength / 2)
+      ctx.moveTo(x * scale.x, -tickLength / 2)
+      ctx.lineTo(x * scale.x, tickLength / 2)
       ctx.stroke()
     }
     
@@ -209,13 +229,13 @@ export class Axes implements VividObject {
     for (let y = this.yMin; y <= this.yMax; y += this.yStep) {
       if (y === 0) continue // Skip origin
       ctx.beginPath()
-      ctx.moveTo(-tickLength / 2, y * scale)
-      ctx.lineTo(tickLength / 2, y * scale)
+      ctx.moveTo(-tickLength / 2, y * scale.y)
+      ctx.lineTo(tickLength / 2, y * scale.y)
       ctx.stroke()
     }
   }
 
-  private drawLabels(ctx: CanvasRenderingContext2D, scale: number): void {
+  private drawLabels(ctx: CanvasRenderingContext2D, scale: Scale2D): void {
     ctx.fillStyle = `rgba(${Math.round(this.labelColor.r * 255)}, ${Math.round(this.labelColor.g * 255)}, ${Math.round(this.labelColor.b * 255)}, ${this.labelColor.a})`
     ctx.font = `${this.labelSize}px Arial, sans-serif`
     ctx.textAlign = 'center'
@@ -226,7 +246,7 @@ export class Axes implements VividObject {
       if (x === 0) continue // Skip origin
       ctx.save()
       ctx.scale(1, -1) // Flip back for readable text
-      ctx.fillText(x.toString(), x * scale, -this.labelSize - 5)
+      ctx.fillText(x.toString(), x * scale.x, -this.labelSize - 5)
       ctx.restore()
     }
     
@@ -236,7 +256,7 @@ export class Axes implements VividObject {
       if (y === 0) continue // Skip origin
       ctx.save()
       ctx.scale(1, -1) // Flip back for readable text
-      ctx.fillText(y.toString(), -10, -y * scale)
+      ctx.fillText(y.toString(), -10, -y * scale.y)
       ctx.restore()
     }
     
@@ -311,6 +331,22 @@ export class Axes implements VividObject {
     return this
   }
 
+  // New dimension and scaling methods
+  setDimensions(width: number, height: number): this {
+    this.width = width
+    this.height = height
+    return this
+  }
+
+  setPixelsPerUnit(pixelsPerUnit: number): this {
+    this.pixelsPerUnit = pixelsPerUnit
+    return this
+  }
+
+  setSize(pixelsPerUnit: number): this {
+    return this.setPixelsPerUnit(pixelsPerUnit)
+  }
+
   // Coordinate conversion methods
   coordsToPoint(x: number, y: number): Point2D {
     return {
@@ -333,15 +369,25 @@ export class Axes implements VividObject {
     rotate: (angle: number, options?: any) => Axes
   } {
     return {
-      move_to: (point: Point2D, options?: any) => {
+      move_to: (point: Point2D, _options?: any) => {
         return this.move_to(point)
       },
-      scale: (factor: number, options?: any) => {
+      scale: (factor: number, _options?: any) => {
         return this.scale(factor)
       },
-      rotate: (angle: number, options?: any) => {
+      rotate: (angle: number, _options?: any) => {
         return this.rotate(angle)
       }
     }
+  }
+
+  // Coordinate system methods
+  setCoordinateSystem(axes: VividObject): this {
+    this.coordinateSystem = axes
+    return this
+  }
+
+  getWorldTransform(): Transform2D {
+    return CoordinateSystemUtils.getWorldTransform(this)
   }
 }
