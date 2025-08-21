@@ -1,6 +1,6 @@
 {
   "name": "vivid-animations",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A modern web-based animation library for mathematical visualizations - like Manim but live in the browser",
   "type": "module",
   "main": "dist/index.js",
@@ -34,7 +34,13 @@
     "education",
     "2d",
     "3d",
-    "graphics"
+    "graphics",
+    "typescript",
+    "scaling",
+    "coordinates",
+    "latex",
+    "katex",
+    "interactive"
   ],
   "author": "Mark Miller",
   "license": "MIT",
